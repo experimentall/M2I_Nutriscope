@@ -4,10 +4,11 @@ import unicodedata
 MOTS_CLES_MEDICAUX = [
     "diabete", "diabetique", "cholesterol", "hypertension", "cancer",
     "maladie", "pathologie", "traitement", "medicament", "ordonnance",
-    "regime therapeutique", "allergie", "intolerance", "grossesse",
+    "regime therapeutique", "allergie", "allergene", "intolerance", "grossesse",
     "enceinte", "insuline", "glycemie", "tension arterielle", "medecin",
     "symptome", "guerir", "soigner", "maigrir", "perte de poids",
-    "regime", "cardiovasculaire", "infarctus", "pediatre", "nourrisson", "bebe"
+    "regime", "cardiovasculaire", "cardiaque", "infarctus", "pediatre",
+    "nourrisson", "bebe", "sante", "medical"
 ]
 
 

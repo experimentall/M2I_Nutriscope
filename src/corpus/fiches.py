@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import argparse
 from dotenv import load_dotenv
-from src.substitution import NUTRIENT_COLS, preparation_donnee
+from src.assistant_base.substitution import NUTRIENT_COLS, preparation_donnee
 
 load_dotenv()
 

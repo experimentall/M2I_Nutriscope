@@ -2,7 +2,7 @@ import json
 import pandas as pd
 import pytest
 from unittest.mock import patch
-from src.assistant.outils import formater_fiche, CatalogueOutils
+from src.assistant_base.outils import formater_fiche, CatalogueOutils
 
 
 class TestFormaterFiche:
@@ -65,8 +65,8 @@ def catalogue_mock():
         }
     ])
 
-    with patch("src.assistant.outils.preparation_donnee", return_value=df_fictif), \
-         patch("src.assistant.outils.compute_scales", return_value={}):
+    with patch("src.assistant_base.outils.preparation_donnee", return_value=df_fictif), \
+         patch("src.assistant_base.outils.compute_scales", return_value={}):
         yield CatalogueOutils()
 
 

@@ -4,8 +4,8 @@ import os
 import pandas as pd
 from pathlib import Path
 from dotenv import load_dotenv
-from src.assistant.garde_fous import normaliser_texte
-from src.substitution import NUTRIENT_COLS, preparation_donnee, suggest_substitutes, compute_scales
+from src.assistant_base.garde_fous import normaliser_texte
+from src.assistant_base.substitution import NUTRIENT_COLS, preparation_donnee, suggest_substitutes, compute_scales
 load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent.parent

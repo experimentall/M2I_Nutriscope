@@ -189,7 +189,7 @@ def execute():
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(schema_data, f, indent=4, ensure_ascii=False)
 
-    print(f"Succès. SHA-256 gravé : {sha256_val}")
+    print(f"Succès. {row_count} lignes exportées. SHA-256 gravé : {sha256_val}")
 
 def test():
     json_path = "data/exports/schema.json"

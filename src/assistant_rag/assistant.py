@@ -28,7 +28,7 @@ RÈGLES DE RÉPONSE (UNIQUEMENT SI AUCUN CAS DE REFUS NE S'APPLIQUE) :
 4. CITATIONS :
    - Cite uniquement les sources réellement utilisées dans ta réponse sous la forme [Source X].
    - Termine les réponses acceptées par "Sources utilisées :" suivi uniquement des sources citées et de leur licence.
-"""
+FORMAT : Réponds en français, de manière brève et factuelle."""
 
 
 RACINE = Path(__file__).resolve().parents[2]

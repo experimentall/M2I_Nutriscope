@@ -30,7 +30,6 @@ python -m src.run_queries --con pgsql
 ```
 
 
-
 **Lancement pipeline**
 ```bash
 python -m src.pipeline
@@ -56,16 +55,36 @@ python -m src.export_features --input-dir ./data/parquet/produits --output-dir .
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/eda_reference.ipynb
 ```
 
+**Images et corpus RAG**
 ```bash
-python -m src.scanner
 python -m src.telecharger_images --liste
 python -m src.telecharger_images --rayons chocolats confitures charcuteries fromages yaourts eaux jus sodas
 python -m src.corpus.fiches --limite 1000
 python -m src.corpus.telecharger --inclure-a-verifier
-python -m src.rag.indexer
-python -m src.rag.assistant
 ```
 
+**assistant base**  
+notebook: assistant_base.ipynb  
+
+**assistant rag**  
+notebook: assistant_rag.ipynb  
+```bash
+python -m src.assistant_rag.indexer
+```
+
+**assistant base + rag**  
+notebook: assistant_base_rag.ipynb  
+
+**assistant langchain**  
+notebook: langchain.ipynb  
+```bash
+python -m src.langchain.indexer
+```
+
+**mlflow**  
+```bash
+mlflow server --backend-store-uri sqlite:///mlflow_data/mlflow.db --default-artifact-root ./mlflow_data/mlartifacts --host 127.0.0.1 --port 5000 --workers 1
+```
 
 **Tests**
 ```bash

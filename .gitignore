@@ -1,8 +1,9 @@
 # Custom rules
 wip/
-/data/
-/models/
-/pgdata/
+data/
+models/
+pgdata/
+mlflow_data/
 
 
 # Byte-compiled / optimized / DLL files

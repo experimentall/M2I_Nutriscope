@@ -1,6 +1,6 @@
 import math
 import pytest
-from src.substitution import (
+from src.assistant_base.substitution import (
     compute_scales,
     filter_candidates,
     rank_candidates,

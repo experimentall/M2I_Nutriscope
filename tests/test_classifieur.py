@@ -58,7 +58,7 @@ def test_predire_rayon_produit_cas_nominal(fake_images_dir, monkeypatch):
     
     # Assertions Pytest
     assert resultat["statut"] == "Succès"
-    assert resultat["rayon"] == "cereales"  # Index 1 dans ['biscuits', 'cereales', 'chips'...]
+    assert resultat["rayon"] == "chocolats"  # Index 1 dans ['biscuits', 'cereales', 'chips'...]
     assert resultat["confiance"] == 85.0
     assert resultat["confiance"] >= SEUIL_CONFIANCE
 

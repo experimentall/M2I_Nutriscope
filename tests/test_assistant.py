@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 import pytest
-from src.assistant import AssistantNutriScope
+from src.assistant_base.assistant import AssistantNutriScope
 
 
 def _creer_reponse_llm(content=None, tool_calls=None, prompt_tokens=10, completion_tokens=5):
@@ -15,7 +15,7 @@ def _creer_reponse_llm(content=None, tool_calls=None, prompt_tokens=10, completi
 @pytest.fixture
 def assistant_mock():
     catalogue = MagicMock()
-    with patch("src.assistant.OpenAI") as mock_openai_cls:
+    with patch("src.assistant_base.assistant.OpenAI") as mock_openai_cls:
         assistant = AssistantNutriScope(catalogue_outils=catalogue, max_tours=2)
         assistant.client = mock_openai_cls.return_value
         yield assistant, catalogue

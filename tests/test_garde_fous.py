@@ -1,5 +1,5 @@
 import pytest
-from src.garde_fous import normaliser_texte, verifier_requete_medicale
+from src.assistant_base.garde_fous import normaliser_texte, verifier_requete_medicale
 
 
 class TestNormaliserTexte:

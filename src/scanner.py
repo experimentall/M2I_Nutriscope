@@ -1,21 +1,37 @@
+import re
 import base64
 import time
+import json
+import os
 from pathlib import Path
-from openai import OpenAI
 from io import BytesIO
 from PIL import Image
-import json
-from src.assistant.outils import CatalogueOutils
-from src.assistant.assistant import AssistantNutriScope
-import os
+from openai import OpenAI
 from dotenv import load_dotenv
+
 load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent
 
-NBRE_DE_LECTURE = 3
+TAILLE_MAX_IMAGE = (640, 640)   # Réduit la taille pour limiter les vision tokens et la VRAM
+QUALITE_JPEG = 85               # Bon compromis entre poids Base64 et lisibilité des chiffres
+MAX_TOKENS_IDENTIFICATION = 80  # Plafonne la sortie pour la recherche rapide d'identifiant
+KEEP_ALIVE_VLM = 0 # "5m"           # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
 
-prompt_texte = """Recopie les informations de ce produit au format JSON strict.
+CLES_NUTRIMENTS = [
+    "kj",
+    "kcal",
+    "lipides",
+    "satures",
+    "glucides",
+    "sucres",
+    "fibres",
+    "proteines",
+    "sel",
+]
+
+# Prompt complet
+PROMPT_TEXTE = """Recopie les informations de ce produit au format JSON strict.
 Réponds uniquement avec l'objet JSON valide, sans texte avant ni après, et sans balises markdown (```json).
 
 Structure attendue :
@@ -42,138 +58,152 @@ Structure attendue :
 }
 
 Règles d'extraction :
+- Pour "code_barres", lis tous les chiffres imprimés sous les barres, y compris le premier chiffre isolé tout à gauche (un code EAN-13 européen comporte 13 chiffres).
 - Utilise le point comme séparateur décimal pour les nombres (ex: 4.5).
 - Si une valeur est précédée de '<' (ex: "< 0,5 g"), inscris la valeur numérique (0.5) dans "nutriments" et ajoute le nom de la clé dans "inferieur_a".
 - Si une information est absente de l'image, mets null.
 """
 
-# {
-#   "statut": "verifie" | "non_verifie" | "illisible",
-#   "produit": {"nom": <texte> | null, "marque": <texte> | null, "code_barres": <texte> | null},
-#   "base": "100 g" | "100 ml" | null,
-#   "nutriments": {"kj", "kcal", "lipides", "satures", "glucides", "sucres", "fibres", "proteines", "sel"} : nombre ou null,
-#   "inferieur_a": [<clés de nutriments lues avec « < »>],
-#   "ingredients": [<texte>, ...] | null,
-#   "fiche_catalogue": <fiche renvoyée par chercher_produit> | null,
-#   "ecarts": [{"champ": <clé>, "etiquette": nombre | null, "catalogue": nombre | null}, ...],
-#   "alertes": [<texte>, ...],
-#   "mesures": {"appels_modele": <entier>, "latence_s": <nombre>, "tokens_entree": <entier>, "tokens_sortie": <entier>}
-# }
-# ollama run qwen3-vl:4b-instruct "Recopie le tableau nutritionnel : ./data/photos/10_3608580065340_etiquette.jpg"
-# ollama run qwen3-vl:8b-instruct "Recopie le tableau nutritionnel : ./data/photos/10_3608580065340_etiquette.jpg"
-def scanner_etiquette(image: str) -> dict:
-    client = OpenAI(base_url=f"{os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")}", api_key=f"{os.getenv("LLM_API_KEY", "ollama")}")
-    model = "qwen3-vl:8b-instruct"
-    # model = "qwen/qwen3-vl-30b-a3b-instruct" # Identique à votre modèle Ollama, rapide et économique pour de l'OCR simple.
-    # model = "qwen/qwen3-vl-8b-instruct" # Architecture MoE (3B actifs), plus précis sur les étiquettes complexes ou froissées tout en restant rapide.
+# Prompt léger
+PROMPT_IMAGE = """Extrais uniquement le nom et le code-barres EAN-13 du produit au format JSON strict, sans texte ni balises markdown :
+{"nom": "texte ou null", "code_barres": "chiffres ou null"}
+Règle : pour "code_barres", lis tous les chiffres imprimés sous les barres, y compris le premier chiffre isolé tout à gauche (13 chiffres pour un EAN-13)."""
 
-    image_b64 = prepare_image(image)
+CLIENT = OpenAI(
+    base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
+    api_key=os.getenv("LLM_API_KEY", "ollama"),
+)
+MODELE_IMAGE = os.getenv("LLM_IMAGE", "qwen3-vl:8b-instruct")
 
-    # l'adresse data: (le type doit correspondre au format du fichier)
-    url_image = f"data:image/jpeg;base64,{image_b64}"
 
-    # un message en deux morceaux, texte puis image
-    messages = [{"role": "user", "content": [
-        {"type": "text", "text": prompt_texte},
-        {"type": "image_url", "image_url": {"url": url_image}},
-    ]}]
+def nettoyer_code_barres(code: str | None) -> str | None:
+    """Supprime tous les espaces, tirets ou parasites d'un code-barres."""
+    if not code:
+        return None
+    # Retire tout caractère qui n'est pas un chiffre (ex: espaces entre les blocs EAN-13)
+    code_propre = re.sub(r"\D", "", str(code))
+    return code_propre or None
 
-    debut = time.perf_counter()
-    reponse = client.chat.completions.create(
-        model=model, messages=messages, temperature=0
-    )
+def prepare_image(image: str | Path) -> str:
+    """Charge, redimensionne et encode l'image en Base64 JPEG."""
 
-    reponse_json = reponse.choices[0].message.content
-    # print(reponse_json)
+    chemin = Path(image)
+    if not chemin.exists():
+        chemin = CURRENT_PATH.parent / image
 
-    try:
-        jsont_to_dict = json.loads(reponse_json) if isinstance(reponse_json, str) else reponse_json
-    except json.JSONDecodeError as e:
-        return {"erreur": f"Arguments JSON illisibles : {e}"}
-
-    items = list(jsont_to_dict.items())
-    items.insert(0, ("statut", "non_verifie"))
-    items.insert(6, ("fiche_catalogue", "null"))
-    items.insert(7, ("ecarts", []))
-    items.insert(8, ("alertes", []))
-
-    tokens_entree = reponse.usage.prompt_tokens
-    tokens_sortie = reponse.usage.completion_tokens
-    items.insert(9, ('mesures', {
-        'appels_modele': 0,
-        'latence_s': f"{time.perf_counter() - debut:.1f} s,",
-        'tokens_entree': tokens_entree,
-        'tokens_sortie': tokens_sortie
-    }))
-
-    jsont_to_dict = dict(items)
-    # print(json.dumps(jsont_to_dict, indent=2, ensure_ascii=False))
-
-    print(f"{time.perf_counter() - debut:.1f} s,",
-        reponse.usage.prompt_tokens, "tokens en entrée,",
-        reponse.usage.completion_tokens, "en sortie")
-    
-    return jsont_to_dict
-
-# Sans thumbnail : 12.8 s, 1058 tokens en entrée, 181 en sortie
-# Avec thumbnail : 12.6 s, 1058 tokens en entrée, 180 en sortie
-def prepare_image(image):
-    source = CURRENT_PATH.parent / image
-    photo = Path(source)
-
-    # Ouvrir l'image avec Pillow
-    with Image.open(photo) as img:
-        # Convertir en RGB si nécessaire (par exemple pour les images PNG avec transparence ou palette)
+    with Image.open(chemin) as img:
+        # Conversion en RGB obligatoire pour la sauvegarde JPEG (pas de transparence)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
 
-        # Réduire l'image (conserve le ratio d'aspect, max 800x800)
-        img.thumbnail((800, 800))
+        # Redimensionnement proportionnel dans la boîte TAILLE_MAX_IMAGE
+        img.thumbnail(TAILLE_MAX_IMAGE)
 
-        # Enregistrer l'image dans un tampon mémoire en format JPEG
+        # Compression JPEG en mémoire (sans fichier temporaire sur disque) puis encodage Base64
         buffer = BytesIO()
-        img.save(buffer, format="JPEG", quality=85)  # quality est optionnel (défaut 75)
-
-        # Encoder le contenu du tampon en Base64
+        img.save(buffer, format="JPEG", quality=QUALITE_JPEG)
         image_b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
 
     return image_b64
 
-def chercher_produit(image: str) -> dict:
-    reponse_json = scanner_etiquette(image)
+# VLM (Vision-Language Model)
+def _appeler_vlm(image: str | Path, prompt: str, max_tokens: int | None = None) -> tuple[str, float, int, int]:
+    """Envoie l'image et le prompt au modèle vision et retourne le texte brut + les métriques."""
+    # Encodage de l'image
+    image_b64 = prepare_image(image)
+    url_image = f"data:image/jpeg;base64,{image_b64}"
 
-    produit = reponse_json.get("produit") or {}
-    nom = produit.get("nom", "")
-    code = produit.get("code_barres", "")
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": url_image}},
+            ],
+        }
+    ]
 
-    nom_ou_code = ''
-    if code is not None:
-        nom_ou_code = code
-    elif nom is not None:
-        nom_ou_code = nom
+    debut = time.perf_counter()
+    reponse = CLIENT.chat.completions.create(
+        model=MODELE_IMAGE,
+        messages=messages,
+        temperature=0,  # Déterministe pour l'extraction de données
+        max_tokens=max_tokens,
+        extra_body={
+            "keep_alive": KEEP_ALIVE_VLM,
+            "options": {"num_ctx": 2048}, # 2048 ; largement suffisant pour 1 image 640x640 + un prompt court
+        },
+    )
+    latence_s = round(time.perf_counter() - debut, 2)
 
-    outils = CatalogueOutils()
-    assistant = AssistantNutriScope(outils)
+    # suppression d'éventuelles balises ```json ... ```
+    contenu_brut = (reponse.choices[0].message.content or "").strip()
+    contenu_nettoye = re.sub(r"^```(?:json)?\s*|\s*```$", "", contenu_brut, flags=re.IGNORECASE).strip()
 
-    assistant.reinitialiser()
-    question = f"Donne-moi le Nutri-Score et les valeurs nutritionnelles de '{nom_ou_code}', et explique ce qui pèse sur son score."
-    return assistant.demander(question)
+    tokens_entree = reponse.usage.prompt_tokens if reponse.usage else 0
+    tokens_sortie = reponse.usage.completion_tokens if reponse.usage else 0
 
-if __name__ == '__main__':
-    # scanner_etiquette('./data/photos/10_3608580065340_etiquette.jpg')
+    return contenu_nettoye, latence_s, tokens_entree, tokens_sortie
 
-    # - 01 Nutella : pas de ligne « fibres » sur l'étiquette ;
-    # scanner_etiquette('./data/photos/01_3017620422003_face.jpg')
-    # scanner_etiquette('./data/photos/01_3017620422003_etiquette.jpg')
+def scanner_etiquette(image: str) -> dict:
+    """Extrait les informations nutritionnelles et l'identifiant produit via VLM."""
 
-    # - 02 Prince : un tableau ordinaire, envoyé une fois en chemin, une fois en octets ;
-    print(scanner_etiquette('./data/photos/02_7622210449283_etiquette.jpg'))
+    contenu_nettoye, latence_s, tokens_entree, tokens_sortie = _appeler_vlm(image, PROMPT_TEXTE)
 
-    # - 03 Skyr : des valeurs « < 0,5 g » ;
-    # scanner_etiquette('./data/photos/03_3329770077003_etiquette.jpg')
+    try:
+        donnees_lues = json.loads(contenu_nettoye)
+    except json.JSONDecodeError as e:
+        return {
+            "statut": "illisible",
+            "erreur": f"Arguments JSON illisibles : {e}",
+            "brut": contenu_nettoye,
+        }
 
-    # - 08 Alpro : une boisson, valeurs pour 100 ml ;
-    # scanner_etiquette('./data/photos/08_5411188112709_etiquette.jpg')
+    produit = donnees_lues.get("produit") or {"nom": None, "marque": None, "code_barres": None}
+    produit["code_barres"] = nettoyer_code_barres(produit.get("code_barres"))
 
-    # - 21 Madeleines : la « photo du tableau » ne montre aucun tableau.
-    # scanner_etiquette('./data/photos/21_3178530410105_etiquette.jpg')
+    resultat = {
+        "statut": "non_verifie",
+        "produit": produit,
+        "base": donnees_lues.get("base"),
+        "nutriments": donnees_lues.get("nutriments") or {},
+        "inferieur_a": donnees_lues.get("inferieur_a") or [],
+        "ingredients": donnees_lues.get("ingredients"),
+        "fiche_catalogue": None,
+        "ecarts": [],
+        "alertes": [],
+        "mesures": {
+            "appels_modele": 1,
+            "latence_s": latence_s,
+            "tokens_entree": tokens_entree,
+            "tokens_sortie": tokens_sortie,
+        },
+    }
+
+    print(f"{latence_s} s, {tokens_entree} tokens en entrée, {tokens_sortie} en sortie")
+
+    return resultat
+
+
+def chercher_produit(image: str) -> str:
+    """Extrait uniquement le code-barres ou le nom du produit depuis une photo."""
+    contenu_nettoye, _, _, _ = _appeler_vlm(
+        image,
+        PROMPT_IMAGE,
+        max_tokens=MAX_TOKENS_IDENTIFICATION,
+    )
+
+    try:
+        donnees_lues = json.loads(contenu_nettoye)
+    except json.JSONDecodeError:
+        return ""
+
+    # Retour prioritaire du code-barres
+    code = nettoyer_code_barres(donnees_lues.get("code_barres")) or ""
+    nom = (donnees_lues.get("nom") or "").strip()
+
+    return code or nom
+
+
+if __name__ == "__main__":
+    ...
