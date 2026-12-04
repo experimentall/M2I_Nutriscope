@@ -33,3 +33,4 @@ psycopg2-binary
 llama-index-vector-stores-chroma
 langchain
 psycopg[binary]
+seaborn

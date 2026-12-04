@@ -3,7 +3,6 @@ import pandas as pd
 import numpy as np
 from dotenv import load_dotenv
 import time
-import html
 from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, CSV_SELECTED_COLUMNS, CSV_SELECTED_CATEGORIES
 
 load_dotenv()
@@ -41,7 +40,7 @@ print(f'CSV complet: {df_full_csv.shape[0]} lignes, {df_full_csv.shape[1]} colon
 """
 Filtrer sur produits vendus en France
 """
-df_new_csv_fr = df_full_csv[df_full_csv["countries_tags"].str.contains("en:france")].copy()
+df_new_csv_fr = df_full_csv[df_full_csv["countries_tags"].str.contains("en:france", na=False)].copy()
 
 print(f'CSV fltré FR : {df_new_csv_fr.shape[0]} lignes, {df_new_csv_fr.shape[1]} colonnes')
 

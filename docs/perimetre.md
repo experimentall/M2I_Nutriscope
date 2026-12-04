@@ -1,255 +1,118 @@
+# Définition du Périmètre — Projet NutriScope
+
 ## 1. Contexte et objectif du périmètre
 
-NutriScope a pour vocation d'accompagner les consommateurs lors de leurs courses alimentaires en magasin :
+NutriScope accompagne les consommateurs lors de leurs courses alimentaires en magasin :
 1. En analysant la qualité nutritionnelle d'un produit scanné via son code-barres.
 2. En proposant des alternatives plus saines et comparables au sein du même rayon.
 
-Face à la volumétrie brute du catalogue Open Food Facts (~7 Go, 111 colonnes, plusieurs millions de lignes), l'objectif de ce document est de formaliser un **périmètre cohérent et exempt de bruit**, aligné sur les contraintes fonctionnelles et techniques du cahier des charges.
+Face à la volumétrie brute du dump CSV Open Food Facts (~12,15 Go décompressé, 211 colonnes, 4 532 767 lignes), l'objectif de ce document est de formaliser un **périmètre cohérent, nettoyé et exploitable**, aligné sur les contraintes fonctionnelles de l'application et du moteur de recommandation.
 
 ---
 
 ## 2. Périmètre géographique et volumétrie globale
 
-Le périmètre cible retenu est restreint au **marché français** via le filtre :
-`countries_tags => 'en:france'`.
+Le périmètre cible est restreint au **marché français** via le filtre sur le tag standardisé :
+`countries_tags` contenant `'en:france'`.
 
-### Résultats du profiling initial (Périmètre France) :
-* **Nombre total de fiches produits brutes :** 1 247 336
-* **Codes-barres uniques :** 1 247 309
-* **Collisions de codes-barres (doublons) :** 27 codes (54 lignes concernées, soit 0,004 % du catalogue).
-* **Part des produits avec Nutri-Score officiel (A à E) :** 37,18 % (463 757 références).
-* **Part des produits non exploitables pour le score :** 62,82 % (783 579 références réparties entre `UNKNOWN`, `NOT-APPLICABLE` et `NULL`).
+### Résultats du profiling (Périmètre France — source CSV) :
+* **Nombre total de fiches produits France :** ~1 261 274 références (27,83 % du catalogue mondial).
+* **Collisions de codes-barres (doublons) :** ~60 doublons supprimés sur la clé primaire `code`.
+* **Part des produits avec Nutri-Score officiel exploitable (grades A à E) :** ~37 % des fiches françaises (le reste étant `unknown`, `not-applicable` ou manquant).
 
 ---
 
-# Analyse des colonnes du dataset
+## 3. Critères de sélection des données et seuil de complétude
 
-Documentation de l'analyse unitaire des colonnes (distributions, cardinalités, taux de valeurs manquantes) 
+### A. Règles d'audit et de filtrage qualité
+Lors du profiling, plusieurs anomalies liées à la saisie collaborative ont été identifiées et seront filtrées lors du nettoyage :
+* **Doublons :** Conservation de la première occurrence unique par `code` (format texte `str` pour préserver les zéros initiaux EAN-13).
+* **Valeurs physiquement impossibles :** Exclusion des lignes présentant des nutriments négatifs (`< 0 g`) ou supérieurs à `100 g` pour 100 g de produit (`sugars_100g`, `salt_100g`, `fat_100g`, `proteins_100g`, `carbohydrates_100g`), ainsi que les énergies aberrantes (`energy-kcal_100g > 900 kcal`).
+* **Incohérences nutritionnelles :** Exclusion des produits où `sugars_100g > carbohydrates_100g` ou `saturated-fat_100g > fat_100g`.
 
----
-
-## Contexte / périmètre
-
-- Périmètre : colonne `code` dédoublonnée.
-- Filtre appliqué : `en:france`.
-- L'analyse porte sur les distributions, les cardinalités et les taux de valeurs manquantes de chaque colonne.
-
----
-
-## Statuts utilisés
-
-| Statut | Signification |
-| --- | --- |
-| **CONSERVÉE** | Colonne exploitable : taux de complétude et variance optimaux, ou type liste/dictionnaire exploitable avec un nombre d'éléments uniques donné. |
-| **REJETÉE** | Colonne écartée en raison d'un taux de valeurs manquantes élevé, ou d'une variance nulle ou quasi-nulle. |
-| **À REFORMATER / REJET EN L'ÉTAT** | Colonne dont la cardinalité est trop élevée en l'état. |
-
-
----
-
-## Analyse détaillée
-
-| Colonne | Type | Statut | Justification |
-| --- | --- | --- | --- |
-| `additives_n` | numérique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `additives_tags` | liste | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `allergens_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 3595 éléments uniques |
-| `brands_tags` | liste | **REJETÉE** | Avec 43.5% de valeurs manquantes |
-| `brands` | categoriel | **REJETÉE** | Avec 43.5% de valeurs manquantes |
-| `categories` | liste | **REJETÉE** | Avec 51.5% de valeurs manquantes |
-| `categories_tags` | liste | **REJETÉE** | Avec 47.0% de valeurs manquantes |
-| `categories_properties` | dictionnaire | **CONSERVÉE** | Type [dictionnaire] contenant 3 clés uniques |
-| `checkers_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 33 éléments uniques |
-| `ciqual_food_name_tags` | liste | **REJETÉE** | Avec 47.2% de valeurs manquantes |
-| `code` | — | **IDENTIFIANT** | Identifiant unique |
-| `compared_to_category` | categoriel | **REJETÉE** | Avec 51.1% de valeurs manquantes |
-| `complete` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `completeness` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `correctors_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 394574 éléments uniques |
-| `countries_tags` | — | **FILTRE** | Filtre pays |
-| `created_t` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `creator` | categoriel | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `data_quality_errors_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 187 éléments uniques |
-| `data_quality_info_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 38 éléments uniques |
-| `data_quality_warnings_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 722 éléments uniques |
-| `data_sources_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 482 éléments uniques |
-| `environmental_score_data` | categoriel | **À REFORMATER / REJET EN L'ÉTAT** | La cardinalité est trop élevée (1222164 modalités uniques) |
-| `environmental_score_grade` | categoriel | **CONSERVÉE** | Le taux de complétude (98.0%) et la variance sont optimaux |
-| `environmental_score_score` | numerique | **REJETÉE** | Avec 64.7% de valeurs manquantes |
-| `environmental_score_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 9 éléments uniques |
-| `editors` | liste | **REJETÉE** | Avec 96.7% de valeurs manquantes |
-| `emb_codes_tags` | liste | **REJETÉE** | Avec 66.8% de valeurs manquantes |
-| `emb_codes` | categoriel | **REJETÉE** | Avec 70.0% de valeurs manquantes |
-| `entry_dates_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 5425 éléments uniques |
-| `food_groups_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 56 éléments uniques |
-| `generic_name` | liste | **CONSERVÉE** | Type [liste] exploitable avec 172363 éléments uniques |
-| `images` | liste | **CONSERVÉE** | Type [liste] exploitable avec 5403543 éléments uniques |
-| `informers_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 789473 éléments uniques |
-| `ingredients_analysis_tags` | liste | **REJETÉE** | Avec 70.0% de valeurs manquantes |
-| `ingredients_from_palm_oil_n` | numerique | **REJETÉE** | Avec 76.0% de valeurs manquantes |
-| `ingredients_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_original_tags` | liste | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_percent_analysis` | numerique | **REJETÉE** | Avec 73.4% de valeurs manquantes |
-| `ingredients_tags` | liste | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_text` | liste | **CONSERVÉE** | Type [liste] exploitable avec 942763 éléments uniques |
-| `ingredients_with_specified_percent_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_with_unspecified_percent_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_without_ciqual_codes_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `ingredients_without_ciqual_codes` | liste | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `'ingredients` | categoriel | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `known_ingredients_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `labels_tags` | liste | **REJETÉE** | Avec 45.5% de valeurs manquantes |
-| `labels` | categoriel | **REJETÉE** | Avec 50.7% de valeurs manquantes |
-| `lang` | categoriel | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `languages_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 154 éléments uniques |
-| `last_edit_dates_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 3817 éléments uniques |
-| `last_editor` | categoriel | **CONSERVÉE** | Le taux de complétude (99.0%) et la variance sont optimaux |
-| `last_image_t` | numerique | **CONSERVÉE** | Le taux de complétude (95.4%) et la variance sont optimaux |
-| `last_modified_by` | categoriel | **CONSERVÉE** | Le taux de complétude (98.9%) et la variance sont optimaux |
-| `last_modified_t` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `last_updated_t` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `link` | categoriel | **REJETÉE** | Avec 70.3% de valeurs manquantes |
-| `main_countries_tags` | liste | **REJETÉE** | La variance est nulle ou quasi-nulle (cardinalité de 0) |
-| `manufacturing_places_tags` | liste | **REJETÉE** | Avec 69.5% de valeurs manquantes |
-| `manufacturing_places` | categoriel | **REJETÉE** | Avec 72.4% de valeurs manquantes |
-| `max_imgid` | numerique | **CONSERVÉE** | Le taux de complétude (95.4%) et la variance sont optimaux |
-| `minerals_tags` | liste | **REJETÉE** | Avec 40.1% de valeurs manquantes |
-| `misc_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 1598 éléments uniques |
-| `new_additives_n` | numerique | **REJETÉE** | Avec 100.0% de valeurs manquantes |
-| `no_nutrition_data` | categoriel | **REJETÉE** | Avec 94.5% de valeurs manquantes |
-| `nova_group` | numerique | **REJETÉE** | Avec 73.3% de valeurs manquantes |
-| `nova_groups_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 6 éléments uniques |
-| `nova_groups` | categoriel | **REJETÉE** | Avec 73.3% de valeurs manquantes |
-| `nucleotides_tags` | liste | **REJETÉE** | Avec 40.1% de valeurs manquantes |
-| `nutrient_levels_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 12 éléments uniques |
-| `nutriments` | liste | **CONSERVÉE** | Type [liste] exploitable avec 2275529 éléments uniques |
-| `nutriscore_grade` | categoriel | **CONSERVÉE** | Le taux de complétude (98.0%) et la variance sont optimaux |
-| `nutriscore_score` | numerique | **REJETÉE** | Avec 62.8% de valeurs manquantes |
-| `nutrition_data_per` | categoriel | **REJETÉE** | Avec 72.8% de valeurs manquantes |
-| `obsolete` | numerique | **REJETÉE** | La variance est nulle ou quasi-nulle (cardinalité de 1) |
-| `origins_tags` | liste | **REJETÉE** | Avec 69.2% de valeurs manquantes |
-| `origins` | categoriel | **REJETÉE** | Avec 72.2% de valeurs manquantes |
-| `owner_fields` | liste | **REJETÉE** | Avec 93.5% de valeurs manquantes |
-| `owner` | categoriel | **REJETÉE** | Avec 93.5% de valeurs manquantes |
-| `packagings_complete` | categoriel | **REJETÉE** | Avec 85.6% de valeurs manquantes |
-| `packaging_recycling_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 567 éléments uniques |
-| `packaging_shapes_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 820 éléments uniques |
-| `packaging_tags` | liste | **REJETÉE** | Avec 74.1% de valeurs manquantes |
-| `packaging_text` | liste | **CONSERVÉE** | Type [liste] exploitable avec 18992 éléments uniques |
-| `packaging` | categoriel | **REJETÉE** | Avec 74.1% de valeurs manquantes |
-| `packagings` | liste | **CONSERVÉE** | Type [liste] exploitable avec 29275 éléments uniques |
-| `photographers` | liste | **REJETÉE** | Avec 99.7% de valeurs manquantes |
-| `popularity_key` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `popularity_tags` | liste | **REJETÉE** | Avec 55.2% de valeurs manquantes |
-| `product_name` | liste | **CONSERVÉE** | Type [liste] exploitable avec 1575667 éléments uniques |
-| `product_quantity_unit` | categoriel | **REJETÉE** | Avec 65.3% de valeurs manquantes |
-| `product_quantity` | categoriel | **REJETÉE** | Avec 64.9% de valeurs manquantes |
-| `purchase_places_tags` | liste | **REJETÉE** | Avec 70.2% de valeurs manquantes |
-| `quantity` | categoriel | **REJETÉE** | Avec 54.4% de valeurs manquantes |
-| `rev` | numerique | **CONSERVÉE** | Le taux de complétude (100.0%) et la variance sont optimaux |
-| `scans_n` | numerique | **REJETÉE** | Avec 54.9% de valeurs manquantes |
-| `serving_quantity` | categoriel | **REJETÉE** | Avec 89.0% de valeurs manquantes |
-| `serving_size` | categoriel | **REJETÉE** | Avec 88.7% de valeurs manquantes |
-| `states_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 40 éléments uniques |
-| `stores_tags` | liste | **REJETÉE** | Avec 65.8% de valeurs manquantes |
-| `stores` | categoriel | **REJETÉE** | Avec 69.3% de valeurs manquantes |
-| `traces_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 4433 éléments uniques |
-| `unique_scans_n` | numerique | **REJETÉE** | Avec 54.9% de valeurs manquantes |
-| `unknown_ingredients_n` | numerique | **REJETÉE** | Avec 71.2% de valeurs manquantes |
-| `unknown_nutrients_tags` | liste | **CONSERVÉE** | Type [liste] exploitable avec 704 éléments uniques |
-| `vitamins_tags` | liste | **REJETÉE** | Avec 40.1% de valeurs manquantes |
-| `with_non_nutritive_sweeteners` | numerique | **REJETÉE** | Avec 99.4% de valeurs manquantes |
-| `with_sweeteners` | numerique | **REJETÉE** | Avec 100.0% de valeurs manquantes |
-
----
-
-
+### B. Seuil de complétude minimal par produit retenu
+Pour intégrer la base applicative NutriScope (API et moteur de substitution), un produit doit respecter les **4 conditions cumulatives suivantes** :
+1. Posséder un `code` et un `product_name` non vides.
+2. Appartenir à l'un des **5 rayons majeurs** retenus (`pnns_groups_1`).
+3. Disposer d'un `nutriscore_grade` valide (`a`, `b`, `c`, `d` ou `e`).
+4. Avoir au moins **80 % des nutriments clés renseignés** (énergie, lipides, acides gras saturés, sucres, protéines, sel) afin de permettre le calcul de similarité pour la substitution.
 
 ---
 
 ## 4. Inventaire des colonnes : retenues vs écartées
 
-Sur les 111 colonnes du schéma Parquet source, nous ne conserverons que les colonnes essentielles aux fonctionnalités cibles :
+Sur les 211 colonnes du fichier CSV source (référencées dans `data-fields.txt`), **22 colonnes** sont conservées pour couvrir l'ensemble des besoins fonctionnels :
 
-### Colonnes conservées (14 colonnes)
+### Colonnes conservées (22 colonnes)
 
-| Colonne | Type Parquet | Complétude France | Usage fonctionnel NutriScope |
-|---|---|---|---|
-| `code` | `string` | 100 % | Identifiant unique du produit, recherche par code-barres / scan. |
-| `countries_tags` | `list` | 100 % | Le pays où le produit est vendu. |
-| `product_name` | `list` / `string` | 100 % | Affichage du nom commercial du produit. |
-| `brands` | `string` | 56,47 % | Affichage de la marque. |
-| `brands_tags` | `list` | 56,47 % | Version standardisée de la marque. |
-| `categories` | `list` | 48,5 % | Catégorie de l'aliment. |
-| `categories_tags` | `list` | 53,02 % | Version standardisée de la catégorie, facilite les regroupements. |
-| `nutriscore_grade` | `string` | 97,99 % | Affichage du score (A → E). |
-| `nutriscore_score` | `int` | 37,2 % | Le score brut calculé (plus il est bas, meilleur est le produit). |
-| `nutriments` | `list` | 75,17 % | Extraction des 8 nutriments clés (énergie, sucres, sel, etc.). |
-| `images` | `list` | 100 % | Récupération des images pour le front. |
-| `ingredients_text` | `list` / `string` | 100 % | La liste des ingrédients. |
-| `allergens_tags` | `list` | 98 % | Alertes allergènes pour les produits. |
-| `quantity` | `string` | ~60 % | Affichage du conditionnement (ex. « 500 g »). |
+| Colonne CSV | Type | Complétude France | Usage fonctionnel NutriScope |
+| :--- | :--- | :---: | :--- |
+| `code` | `string` | 100 % | Identifiant unique du produit (scan / recherche). |
+| `countries_tags` | `string` | 100 % | Filtre géographique (`en:france`). |
+| `product_name` | `string` | ~93 % | Affichage du nom commercial du produit. |
+| `brands` | `string` | ~56 % | Affichage de la marque (conservée malgré les manquants car essentielle à l'affichage). |
+| `brands_tags` | `string` | ~56 % | Version normalisée de la marque pour les filtres. |
+| `quantity` | `string` | ~45 % | Affichage du conditionnement (ex. « 500 g »). |
+| `pnns_groups_1` | `string` | ~65 % | Macro-rayon officiel utilisé pour segmenter les 5 univers du catalogue. |
+| `categories_tags` | `string` | ~53 % | Sous-catégories normalisées pour affiner la substitution intra-rayon. |
+| `nutriscore_grade` | `string` | ~98 % *(~37 % A-E)* | Affichage de la note officielle (A à E). |
+| `nutriscore_score` | `float` | ~37 % | Score numérique brut (-15 à +40) pour classer les alternatives. |
+| `nova_group` | `float` | ~27 % | Indicateur complémentaire d'ultra-transformation (1 à 4). |
+| `energy-kj_100g` | `float` | ~50 % | Valeur énergétique en kJ (calcul Nutri-Score). |
+| `energy-kcal_100g` | `float` | ~50 % | Valeur énergétique en kcal (affichage utilisateur). |
+| `fat_100g` | `float` | ~50 % | Teneur en matières grasses / lipides (g). |
+| `saturated-fat_100g` | `float` | ~50 % | Teneur en acides gras saturés (g). |
+| `carbohydrates_100g` | `float` | ~50 % | Teneur en glucides (g). |
+| `sugars_100g` | `float` | ~50 % | Teneur en sucres (g). |
+| `fiber_100g` | `float` | ~25 % | Teneur en fibres (g). |
+| `proteins_100g` | `float` | ~50 % | Teneur en protéines (g). |
+| `salt_100g` | `float` | ~45 % | Teneur en sel (g). |
+| `ingredients_text` | `string` | ~29 % | Liste des ingrédients pour l'assistant IA. |
+| `allergens_tags` | `string` | ~98 % | Alertes allergènes sur la fiche produit. |
+| `image_url` / `image_small_url` | `string` | ~95 % | Affichage des visuels produits dans l'interface. |
 
-### Colonnes explicitement écartées et justifications
+### Colonnes explicitement écartées et justifications (189 colonnes)
 
-| Colonne(s) | Justification de l'exclusion |
-|---|---|
-| `creator`, `editors`, `last_modified_by` | Pas utile. |
-| `environmental_score_*` (Eco-Score) | Hors périmètre nutritionnel. |
-| `packaging_*`, `packagings` | Complétude trop faible (trop de manquants). |
-| `ciqual_food_code`, `agribalyse_*` | Pas utile. |
-
----
-
-# Les 5 catégories majeures du catalogue NutriScope
-
-## 1. Sugary snacks (293 564 produits)
-* **Justification :** C'est la catégorie la plus volumineuse de votre catalogue. Elle regroupe tous les produits de l'univers sucré plaisir (biscuits, chocolats, confiseries). Nutritionnellement, elle se caractérise par une saturation en sucres rapides et en calories, concentrant une immense majorité de Nutri-Score D et E. Elle est indispensable pour proposer des alternatives plus saines dans l'univers du goûter et des desserts.
-
-## 2. Fish Meat Eggs (195 033 produits)
-* **Justification :** Cette catégorie représente le pilier d'apport en protéines animales (et alternatives) du catalogue. Son profil nutritionnel est unique et orthogonal aux autres : un taux de protéines très élevé, une quantité variable de lipides, mais une absence quasi-totale de glucides et de fibres. Elle permet de structurer le pôle "matières premières et composants de repas".
-
-## 3. Cereals and potatoes (184 408 produits)
-* **Justification :** Ce groupe constitue la base énergétique salée du catalogue (pâtes, riz, pain, pommes de terre). Sa matrice nutritionnelle est dominée par les glucides complexes (amidon) et les fibres (pour les versions complètes). C'est une catégorie clé pour le moteur de substitution, car les écarts de Nutri-Score y sont fréquents selon le degré de raffinage et l'ajout de sel.
-
-## 4. Milk and dairy products (176 355 produits)
-* **Justification :** Les produits laitiers possèdent une matrice unique (apport en calcium, fermentation, protéines laitières et acides gras saturés spécifiques). Commercialement et nutritionnellement, ils forment un univers à part entière qui traverse tout le spectre du Nutri-Score (du lait écrémé A aux fromages gras E), offrant un terrain idéal pour des substitutions intra-rayon pertinentes.
-
-## 5. Beverages (150 856 produits)
-* **Justification :** Les boissons (sans alcool) doivent impérativement former une catégorie isolée. Pourquoi ? Parce que le mode de calcul du Nutri-Score pour les boissons est structurellement différent de celui des aliments solides (les seuils de points pour les calories et les sucres y sont beaucoup plus sévères). Les mélanger avec des solides fausserait complètement les distances et les centroïdes du K-Means.
+| Famille de colonnes | Exemple(s) | Justification de l'exclusion |
+| :--- | :--- | :--- |
+| **Métadonnées collaboratives** | `creator`, `editors`, `last_modified_by`, `states_tags`, `rev` | Bruit technique interne à Open Food Facts, sans valeur pour le consommateur. |
+| **Scores environnementaux** | `environmental_score_grade`, `environmental_score_data` | Hors périmètre fonctionnel (centré sur la nutrition et le Nutri-Score). |
+| **Emballages & traçabilité** | `packaging`, `packaging_tags`, `emb_codes`, `origins` | Taux de valeurs manquantes supérieur à 70 % et non requis pour le MVP. |
+| **Micronutriments rares** | `butyric-acid_100g`, `taurine_100g`, `silica_100g`, `biotin_100g` | Plus de 130 colonnes avec > 99 % de valeurs manquantes (variance quasi nulle). |
+| **Doublons linguistiques** | `labels_en`, `countries_en`, `allergens_en` | Redondants avec les colonnes `*_tags` déjà normalisées. |
 
 ---
 
-# Justification des catégories écartées du modèle principal
+## 5. Périmètre métier : les 5 rayons couverts au lancement
 
-Dans le cadre de la réduction à 5 catégories majeures pour le catalogue NutriScope, voici l'analyse ayant conduit à écarter les 4 autres groupes du périmètre principal :
+La segmentation du catalogue s'appuie sur la nomenclature officielle **`pnns_groups_1`**. Sur les 11 groupes existants, **5 catégories majeures** sont retenues pour le lancement de NutriScope :
 
-* **Salty snacks :** Ce groupe peut être rattaché logiquement à l'univers d'impulsion/plaisir des *Sugary snacks* (partageant un mode de consommation similaire hors repas) ou traité directement via les féculents pour ses aspects salés et apéritifs (biscuits salés, tuiles).
-* **Composite foods :** Les plats préparés (pizzas, sandwichs, lasagnes) constituent des matrices complexes. Leurs profils nutritionnels se superposent très souvent à ceux de la catégorie *Cereals and potatoes*, qui leur sert systématiquement de base structurelle et glucidique rigide.
-* **Fat and sauces :** Bien que volumineuse, cette famille affiche un profil nutritionnel extrême (proche de 100 % de lipides). Elle agit comme un véritable *outlier* computationnel (valeur aberrante pour les distances euclidiennes) qui risquerait de déformer les centroïdes dans un modèle restreint à seulement 5 groupes.
-* **Fruits and vegetables :** C'est le groupe le plus petit de la liste de départ (environ 100 000 produits). De plus, les fruits et légumes bruts ou surgelés obtiennent presque tous nativement la note A au Nutri-Score, ce qui limite fortement l'intérêt pratique d'un moteur de substitution (on ne remplace pas une pomme par une autre pomme).
+### 1. Sugary snacks (~293 564 produits)
+* **Justification :** Catégorie la plus volumineuse du catalogue (biscuits, chocolats, confiseries). Caractérisée par une forte densité énergétique et sucrée (majorité de Nutri-Score D et E), elle offre le plus fort potentiel d'amélioration nutritionnelle via la recommandation d'alternatives.
 
----
+### 2. Fish Meat Eggs (~195 033 produits)
+* **Justification :** Pilier des apports protéiques du catalogue. Son profil nutritionnel (richesse en protéines, absence quasi totale de glucides et fibres) est structurellement distinct des autres rayons.
 
-### Catégories représentative (pnns_groups_1):
-Sugary snacks : 293564  
-Fish Meat Eggs : 195033  
-Cereals and potatoes : 184408  
-Milk and dairy products : 176355  
-Beverages : 150856  
-**Exclus:**  
-Fat and sauces : 125905  
-Composite foods : 104101  
-Fruits and vegetables : 100741  
-Salty snacks : 75497  
-Alcoholic beverages : 37559  
-Baby foods : 4697
+### 3. Cereals and potatoes (~184 408 produits)
+* **Justification :** Base énergétique salée (pâtes, riz, pains, féculents). Les écarts de Nutri-Score y sont très marqués selon le raffinage et l'ajout de sel ou de matières grasses, ce qui rend la substitution intra-rayon particulièrement pertinente.
+
+### 4. Milk and dairy products (~176 355 produits)
+* **Justification :** Univers laitier homogène couvrant l'intégralité du spectre Nutri-Score (du lait écrémé A aux fromages affinés E), idéal pour proposer des équivalents moins gras ou moins salés.
+
+### 5. Beverages (~150 856 produits)
+* **Justification :** Les boissons sans alcool doivent impérativement être isolées dans un rayon dédié car l'algorithme officiel du Nutri-Score applique des seuils spécifiques aux liquides (beaucoup plus stricts sur les sucres et les calories que pour les aliments solides).
+
+### Justification des 6 groupes écartés au lancement
+* **Salty snacks (~75 497) :** Volume plus restreint ; produits apéritifs souvent redondants avec les biscuits salés/féculents.
+* **Composite foods (~104 101) :** Plats préparés (pizzas, sandwichs, lasagnes) aux recettes trop hétérogènes pour garantir des substitutions cohérentes dans un premier modèle.
+* **Fat and sauces (~125 905) :** Profil nutritionnel extrême (proche de 100 % de lipides) agissant comme valeur aberrante (*outlier*) lors du calcul des distances entre produits.
+* **Fruits and vegetables (~100 741) :** Quasi-totalité des produits classés A ; faible intérêt d'un moteur de substitution sur des produits bruts.
+* **Alcoholic beverages (~37 559) :** Non concernés par le calcul du Nutri-Score.
+* **Baby foods (~4 697) :** Volume trop faible et réglementation nutritionnelle spécifique à la petite enfance.
 
 ---
 
 ## 6. Mentions légales et crédits
 
-Conformément aux exigences de réutilisation :
-* Les données nutritionnelles et textuelles sont issues d'**Open Food Facts** et exploitées sous licence **ODbL** (Open Database License).
-* Les visuels associés sont hébergés via le bucket public Open Food Facts sous licence **CC-BY-SA 3.0**.
-* Tout jeu de données dérivé ou enrichi par NutriScope sera redistribué sous licence compatible.
+* Les données nutritionnelles et textuelles sont issues d'**Open Food Facts** et exploitées sous licence **ODbL** (*Open Database License*).
+* Les visuels produits sont hébergés via Open Food Facts sous licence **CC-BY-SA 3.0**.
