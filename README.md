@@ -86,14 +86,46 @@ python -m src.langchain.indexer
 mlflow server --backend-store-uri sqlite:///mlflow_data/mlflow.db --default-artifact-root ./mlflow_data/mlartifacts --host 127.0.0.1 --port 5000 --workers 1
 ```
 
+**api**  
+http://127.0.0.1:8000/  
+```bash
+python -m uvicorn src.api.main:app --reload
+python -m uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+python -m src.api.generate_api_docs
+python -m src.api.scripts.benchmark_api
+```
+
+**front**  
+http://localhost:8501/  
+```bash
+python -m streamlit run src/front/app.py --server.headless true
+python -m streamlit run src/front/app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+taskkill /F /IM python.exe
+```
+
 **Tests**
 ```bash
 python -m pytest -q
-python -m pytest -v tests/test_regles.py
-python -m pytest -v -s tests/test_regles.py::test_dedupliquer_codes_garde_le_plus_complet
+python -m pytest -v tests/test_api.py
+python -m pytest -v -s tests/test_api.py::test_login_returns_a_token
 ```
 
 **Génération requirements.txt**
 ```bash
 pipreqs ./src --force
+```
+
+**cache**
+```bash
+python -c "import pathlib, shutil; [shutil.rmtree(p) for p in pathlib.Path('.').rglob('__pycache__')]"
+```
+
+**Divers**
+```bash
+python -m src.scanner
+python -m src.telecharger_images --liste
+python -m src.telecharger_images --rayons chocolats confitures charcuteries fromages yaourts eaux jus sodas
+python -m src.corpus.fiches --limite 1000
+python -m src.corpus.telecharger --inclure-a-verifier
+python -m src.assistant_rag.indexer
 ```

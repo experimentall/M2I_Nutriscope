@@ -2,10 +2,11 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Installation des dépendances minimales pour PostgreSQL
+# Installation des dépendances minimales pour PostgreSQL et Git
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     gcc \
+    git \
     && rm -rf /var/lib/apt/lists/*
 
 # Copie et installation des dépendances
@@ -18,4 +19,3 @@ COPY . .
 
 # Exécution directe du script principal
 CMD ["python"]
-#CMD ["python", "main.py"]

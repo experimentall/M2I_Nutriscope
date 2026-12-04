@@ -16,7 +16,7 @@ CURRENT_PATH = Path(__file__).resolve().parent
 TAILLE_MAX_IMAGE = (640, 640)   # Réduit la taille pour limiter les vision tokens et la VRAM
 QUALITE_JPEG = 85               # Bon compromis entre poids Base64 et lisibilité des chiffres
 MAX_TOKENS_IDENTIFICATION = 80  # Plafonne la sortie pour la recherche rapide d'identifiant
-KEEP_ALIVE_VLM = 0 # "5m"           # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
+KEEP_ALIVE_VLM = 0 # "5m"       # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
 
 CLES_NUTRIMENTS = [
     "kj",
@@ -84,14 +84,18 @@ def nettoyer_code_barres(code: str | None) -> str | None:
     code_propre = re.sub(r"\D", "", str(code))
     return code_propre or None
 
-def prepare_image(image: str | Path) -> str:
+def prepare_image(image: str | Path | BytesIO) -> str:
     """Charge, redimensionne et encode l'image en Base64 JPEG."""
 
-    chemin = Path(image)
-    if not chemin.exists():
-        chemin = CURRENT_PATH.parent / image
+    if isinstance(image, BytesIO):
+        source = image
+    else:
+        chemin = Path(image)
+        if not chemin.exists():
+            chemin = CURRENT_PATH.parent / image
+        source = chemin
 
-    with Image.open(chemin) as img:
+    with Image.open(source) as img:
         # Conversion en RGB obligatoire pour la sauvegarde JPEG (pas de transparence)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
@@ -107,7 +111,7 @@ def prepare_image(image: str | Path) -> str:
     return image_b64
 
 # VLM (Vision-Language Model)
-def _appeler_vlm(image: str | Path, prompt: str, max_tokens: int | None = None) -> tuple[str, float, int, int]:
+def _appeler_vlm(image: str | Path | BytesIO, prompt: str, max_tokens: int | None = None) -> tuple[str, float, int, int]:
     """Envoie l'image et le prompt au modèle vision et retourne le texte brut + les métriques."""
     # Encodage de l'image
     image_b64 = prepare_image(image)
@@ -145,7 +149,7 @@ def _appeler_vlm(image: str | Path, prompt: str, max_tokens: int | None = None) 
 
     return contenu_nettoye, latence_s, tokens_entree, tokens_sortie
 
-def scanner_etiquette(image: str) -> dict:
+def scanner_etiquette(image: str | Path | BytesIO) -> dict:
     """Extrait les informations nutritionnelles et l'identifiant produit via VLM."""
 
     contenu_nettoye, latence_s, tokens_entree, tokens_sortie = _appeler_vlm(image, PROMPT_TEXTE)
@@ -185,24 +189,33 @@ def scanner_etiquette(image: str) -> dict:
     return resultat
 
 
-def chercher_produit(image: str) -> str:
+def chercher_produit(image: str | Path | BytesIO) -> str:
     """Extrait uniquement le code-barres ou le nom du produit depuis une photo."""
-    contenu_nettoye, _, _, _ = _appeler_vlm(
+    contenu_nettoye, latence_s, tokens_entree, tokens_sortie = _appeler_vlm(
         image,
         PROMPT_IMAGE,
         max_tokens=MAX_TOKENS_IDENTIFICATION,
     )
 
+    mesures = {
+        "modele": MODELE_IMAGE,
+        "latence_s": latence_s,
+        "tokens_entree": tokens_entree,
+        "tokens_sortie": tokens_sortie,
+    }
+
     try:
         donnees_lues = json.loads(contenu_nettoye)
     except json.JSONDecodeError:
-        return ""
+        return {"identifiant": "", "mesures": mesures}
 
-    # Retour prioritaire du code-barres
     code = nettoyer_code_barres(donnees_lues.get("code_barres")) or ""
     nom = (donnees_lues.get("nom") or "").strip()
 
-    return code or nom
+    return {
+        "identifiant": code or nom,
+        "mesures": mesures,
+    }
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Données issues de la base de données ouverte [Open Food Facts][https://openfoo
 Ces données sont publiées sous la licence [Open Database License (ODbL)][https://opendatacommons.org](https://opendatacommons.org).  
 Données : © Open Food Facts contributors — ODbL.
     
-**Généré le :** 28/11/2026 à 13:47
+**Généré le :** 04/12/2026 à 11:03
 
 ### Volumetrie
 - **Avant:** 386465 lignes, 34 colonnes

@@ -5,7 +5,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 import time
-from src.cleaning import CompteRendu, nettoyer, generer_rapport, creation_csv_clean
+from src.cleaning import nettoyer, generer_rapport, creation_csv_clean
 from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, TEXT_TYPE, NUMERIC_TYPE
 from src.create_db import execute as execute_create
 from src.load_db import execute as execute_load
