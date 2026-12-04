@@ -34,3 +34,4 @@ llama-index-vector-stores-chroma
 langchain
 psycopg[binary]
 seaborn
+python-pptx
