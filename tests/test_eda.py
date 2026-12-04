@@ -167,11 +167,12 @@ def test_pipeline_extremes():
         "sugars_100g": [5.0] * 20 + [95.0]  # 20 valeurs identiques, 1 valeur géante (intrus)
     })
     
-    res_intrus = extremes_restants(df_intrus, ["sugars_100g"], seuil=3.5)
+    res_intrus = extremes_restants(df_intrus, ["sugars_100g"], seuil=3.5, ignorer_mad_nulle=False)
     
-    assert len(res_intrus) == 1, "L'intrus n'a pas été détecté ou des valeurs normales ont été prises"
+    assert len(res_intrus) == 1, "L'intrus n'a pas été détecté"
     assert res_intrus.iloc[0]["valeur"] == 95.0, "La valeur de l'intrus détecté est incorrecte"
     assert res_intrus.iloc[0]["variable"] == "sugars_100g", "Mauvaise variable assignée"
+    assert np.isinf(res_intrus.iloc[0]["zscore"]), "Le zscore doit être infini quand MAD == 0"
     print("Test 1 (Détection d'un intrus isolé) : OK")
 
     # Test d'un résultat vide bien formé (pas d'extrêmes au-delà du seuil)

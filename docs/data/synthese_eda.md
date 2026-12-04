@@ -26,7 +26,7 @@
 
 ---
 
-## 4. Signaux Clés pour la Modélisation (TP 14) et la Substitution
+## 4. Signaux Clés pour la Modélisation et la Substitution
 1. **Suppression de la colinéarité :** `sodium_100g` est corrélé à **0,999** (Spearman) avec `salt_100g` et sera écarté des variables d'entrée du modèle (tout en surveillant la corrélation de **0,931** entre `fat_100g` et `saturated-fat_100g`).
 2. **Obligation de stratifier par rayon (`pnns_groups_1`) :** Un modèle linéaire global est inadapté en raison du **paradoxe de Simpson** observé sur *Milk and dairy products* (où la corrélation sucre/score globale du rayon s'inverse à **-0,268** car les fromages ont un score médian dégradé de 14,0 sans sucre, contrairement aux desserts lactés sucrés à 5,0).
 3. **Validation par ACP :** Les deux premières composantes principales expliquent **54,7 % de la variance** et l'axe PC1 sépare nettement le gradient des grades Nutri-Score de A à E.
