@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""
-Phase 4 — L'export d'entraînement figé
-Fichier : export_features.py
-"""
 
 import argparse
 import datetime
@@ -32,30 +28,28 @@ def compute_sha256(filepath):
             sha256_hash.update(byte_block)
     return sha256_hash.hexdigest()
 
-def execute():
-    parser = argparse.ArgumentParser(description="Export des features et split stratifié figé pour le Nutri-Score.")
-    parser.add_argument("--input-dir", type=str, default="./data/parquet/produits", help="Répertoire racine du Parquet partitionné par rayon")
-    parser.add_argument("--output-dir", type=str, default="./data/exports", help="Répertoire de sortie de l'export figé")
-    parser.add_argument("--force", action="store_true", help="Forcer l'écrasement si le fichier existe déjà")
-    args = parser.parse_args()
-
+def execute(
+    input_dir: str = "./data/parquet/produits",
+    output_dir: str = "./data/exports",
+    force: bool = False,
+) -> str:
     today_str = datetime.datetime.now().strftime("%Y%m%d")
     
     parquet_filename = f"features_nutriscore_{today_str}.parquet"
-    json_filename = "schema.json"
+    json_filename = f"schema_nutriscore_{today_str}.json"
     
-    parquet_path = os.path.join(args.output_dir, parquet_filename)
-    json_path = os.path.join(args.output_dir, json_filename)
+    parquet_path = os.path.join(output_dir, parquet_filename)
+    json_path = os.path.join(output_dir, json_filename)
 
     # Protection contre l'écrasement silencieux
-    if os.path.exists(parquet_path) and not args.force:
+    if os.path.exists(parquet_path) and not force:
         print(f"Erreur : Le fichier '{parquet_path}' existe déjà. Utilisez --force pour forcer.", file=sys.stderr)
         sys.exit(1)
 
-    os.makedirs(args.output_dir, exist_ok=True)
+    os.makedirs(output_dir, exist_ok=True)
 
     # Normalisation des chemins pour DuckDB (Windows/Linux compatibility)
-    input_pattern = os.path.join(args.input_dir, "**", "*.parquet").replace("\\", "/")
+    input_pattern = os.path.join(input_dir, "**", "*.parquet").replace("\\", "/")
     parquet_path_clean = parquet_path.replace("\\", "/")
 
     print(f"Extraction, filtrage et stratification déterministe (seed={SEED})...")
@@ -163,7 +157,7 @@ def execute():
         "metadata": {
             "dataset_name": f"features_nutriscore_{today_str}",
             "freeze_date": datetime.datetime.now().isoformat(),
-            "source": args.input_dir,
+            "source": input_dir,
             "git_commit": get_git_commit(),
             "row_count": row_count,
             "sha256": sha256_val,
@@ -189,10 +183,12 @@ def execute():
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(schema_data, f, indent=4, ensure_ascii=False)
 
-    print(f"Succès. {row_count} lignes exportées. SHA-256 gravé : {sha256_val}")
+    print(f"Succes. {row_count} lignes exportees dans {parquet_path}. SHA-256 : {sha256_val}")
+    return parquet_path
 
 def test():
-    json_path = "data/exports/schema.json"
+    today_str = datetime.datetime.now().strftime("%Y%m%d")
+    json_path = f"data/exports/schema_nutriscore_{today_str}.json"
     with open(json_path, "r", encoding="utf-8") as f:
         schema = json.load(f)
 
@@ -212,7 +208,10 @@ def test():
     else:
         print("-> [ÉCHEC] Écart de stratification détecté sur un ou plusieurs grades.")
 
-
 if __name__ == "__main__":
-    execute()
-    # test()
+    parser = argparse.ArgumentParser(description="Export des features et split stratifie fige.")
+    parser.add_argument("--input-dir", type=str, default="./data/parquet/produits")
+    parser.add_argument("--output-dir", type=str, default="./data/exports")
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    execute(input_dir=args.input_dir, output_dir=args.output_dir, force=args.force)

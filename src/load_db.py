@@ -4,13 +4,12 @@ import numpy as np
 from sqlalchemy import create_engine
 from dotenv import load_dotenv
 import time
-from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, CSV_SELECTED_COLUMNS, TEXT_TYPE, NUMERIC_TYPE, FLAG_COLUMNS, FINAL_SELECTED_COLUMNS
+from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, FLAG_COLUMNS, FINAL_SELECTED_COLUMNS
 
 load_dotenv()
 
-CSV_SOURCE = os.getenv('CSV_FILE_FILTERED')
+CSV_SOURCE = os.getenv('CSV_FILE_CLEAN')
 DATABASE_URL = os.getenv("DATABASE_URL_USER")
-NUMERIC = NUMERIC_TYPE + CSV_SELECTED_NUTRIMENT_COLUMNS
 
 def load(table_name: str, df: pd.DataFrame) -> None:
     print(f'Insertion table {table_name}: {df.shape[0]} lignes, {df.shape[1]} colonnes')
@@ -29,26 +28,13 @@ def load(table_name: str, df: pd.DataFrame) -> None:
 
     engine.dispose()
 
-def load_csv(csv_source: str) -> None:
-    print(f'Chargement du CSV: {csv_source}')
-
-    df = pd.read_csv(
-        csv_source,
-        dtype={c: "string" for c in TEXT_TYPE},
-        converters={col: lambda val: pd.to_numeric(val, errors="coerce") for col in NUMERIC} # Force la conversion de type à cause d'erreur d'insertion en BDD
-    )
-
-    return df
-
-def execute(df: pd.DataFrame, all_columns: bool = False) -> None:
+def execute(df: pd.DataFrame) -> None:
     print('Début du chargement en BDD')
     start_time = time.time()
 
     df.insert(0, 'product_id', range(1, len(df) + 1))
-    if all_columns == False:
-        selected_columns = CSV_SELECTED_COLUMNS + ['product_id']
-    else:
-        selected_columns = FINAL_SELECTED_COLUMNS + ['product_id'] + FLAG_COLUMNS
+
+    selected_columns = FINAL_SELECTED_COLUMNS + ['product_id'] + FLAG_COLUMNS
 
     df_products = df[selected_columns].copy()
 
@@ -143,10 +129,3 @@ def execute(df: pd.DataFrame, all_columns: bool = False) -> None:
     minutes = int(execution_time // 60)
     seconds = int(execution_time % 60)
     print(f"Temps d'exécution total : {minutes} min {seconds} s (soit {execution_time:.2f} secondes).")
-
-def main():
-    df = load_csv(CSV_SOURCE)
-    execute(df)
-
-if __name__ == "__main__":
-    main()

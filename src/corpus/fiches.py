@@ -43,7 +43,9 @@ def nettoyer_dossier_sortie() -> None:
         print(f"Nettoyage : {nb_supprimes} anciennes fiches supprimées.")
 
 def generer_corpus_fiches(limite: int | None) -> None:
-    source_parquet = RACINE_PROJET / os.getenv("PARQUET_SOURCE")
+    # source_parquet = RACINE_PROJET / os.getenv("PARQUET_SOURCE")
+    exports = sorted(Path("data/exports").glob("features_nutriscore_*.parquet"))
+    source_parquet = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
     df = preparation_donnee(source_parquet).copy()
 
     DOSSIER_SORTIE.mkdir(parents=True, exist_ok=True)

@@ -10,6 +10,7 @@ services:
     ports:
       - "8000:8000"  # Pour l'API
       - "8501:8501"  # Pour le front (Streamlit)
+      - "5000:5000"  # Pour MLflow
     depends_on:
       pgsql:
         condition: service_healthy # Attend que PostgreSQL soit prêt

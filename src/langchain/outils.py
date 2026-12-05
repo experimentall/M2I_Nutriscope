@@ -61,7 +61,10 @@ class CatalogueOutils:
     """Charge le catalogue produits et expose les outils de recherche et de substitution."""
 
     def __init__(self):
-        parquet = os.getenv("PARQUET_SOURCE")
+        # parquet = os.getenv("PARQUET_SOURCE")
+        exports = sorted(Path("data/exports").glob("features_nutriscore_*.parquet"))
+        parquet = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
+        
         if not parquet:
             raise ValueError("La variable d'environnement 'PARQUET_SOURCE' n'est pas définie.")
 
