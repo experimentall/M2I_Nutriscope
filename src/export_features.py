@@ -66,6 +66,7 @@ def execute(
                 categories_tags,
                 pnns_groups_1,
                 pnns_groups_2,
+                completeness,
                 "energy-kcal_100g",
                 fat_100g,
                 "saturated-fat_100g",
@@ -103,7 +104,7 @@ def execute(
                 AND "energy-kcal_100g" > 0
         )
         SELECT 
-            code, product_name, rayon, brands, labels_tags, categories_tags, "pnns_groups_1", "pnns_groups_2", "energy-kcal_100g", fat_100g, "saturated-fat_100g",
+            code, product_name, rayon, brands, labels_tags, categories_tags, "pnns_groups_1", "pnns_groups_2", completeness, "energy-kcal_100g", fat_100g, "saturated-fat_100g",
             carbohydrates_100g, sugars_100g, proteins_100g, salt_100g, fiber_100g, "fruits-vegetables-legumes_100g",
             additives_n, nova_group, ratio_sugar_carbs, ratio_sat_fat, ratio_energy_fat,
             nutriscore_score, nutriscore_grade,

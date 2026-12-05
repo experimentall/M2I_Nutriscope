@@ -94,3 +94,32 @@ L'audit exploratoire met en évidence 5 problèmes majeurs liés au caractère c
    * **22 524 écritures différentes** recensées dans la colonne `countries` (`en:fr`, `France`, `en:france`, etc.).
    * Multiples variantes de casse pour une même marque (ex. `['auchan', 'Auchan', 'AUCHAN', 'AUchan']`), ce qui sous-estime le volume réel des grandes marques dans les classements bruts.
 5. **Doublons et codes-barres altérés :** Présence de **60 doublons** sur la clé primaire `code`, et perte des zéros initiaux des codes-barres (ex. `0000054` lu comme `54`) si le type `str` n'est pas forcé dès l'import.
+
+---
+
+## TP 14 — Modélisation & Classification du Nutri-Score (A à E)
+
+### 1. Protocole expérimental et prévention des fuites
+* **Jeu de données :** `features_nutriscore_20261205.parquet` (**295 766 produits** répartis entre entraînement et test figé via la colonne `split`).
+* **Pipeline scikit-learn intégré (`ColumnTransformer`) :** Imputation médiane avec indicateurs de manquants, création dynamique des ratios métiers (`sugar_to_carbs_ratio`, `sat_to_total_fat_ratio`) et de l'écart énergétique Atwater (`energy_kcal_error`) via `FunctionTransformer`, standardisation et encodage One-Hot (`min_frequency=0.01`, **42 colonnes générées**).
+* **Validation croisée :** 5 plis stratifiés (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`), avec **F1 Macro** comme métrique principale pour neutraliser le déséquilibre des classes (rapport de **3,78** entre la classe majoritaire `E` à **33,44 %** et la classe minoritaire `B` à **8,85 %**).
+
+### 2. Résultats comparatifs (Baselines vs Modèles)
+
+| Étape / Modèle | F1 Macro (CV 5 plis) | Accuracy Équilibrée | Accuracy Globale |
+| :--- | :---: | :---: | :---: |
+| **Baseline 1 : Classe majoritaire** | 0,1002 (+/- 0,0000) | 0,2000 (+/- 0,0000) | 0,3344 (+/- 0,0000) |
+| **Baseline 2 : Stratifié aléatoire** | 0,1997 (+/- 0,0015) | 0,1997 (+/- 0,0015) | 0,2456 (+/- 0,0015) |
+| **Baseline 3 : Arbre de décision (`max_depth=3`)** | 0,3797 (+/- 0,0013) | 0,4325 (+/- 0,0015) | 0,5721 (+/- 0,0019) |
+| **Baseline 4 : Arbre de décision (`max_depth=8`)** | 0,7747 (+/- 0,0039) | 0,7739 (+/- 0,0027) | 0,8195 (+/- 0,0029) |
+| **Modèle 1 : Régression logistique multinomiale** | 0,7806 (+/- 0,0023) | 0,7795 (+/- 0,0024) | 0,8246 (+/- 0,0016) |
+| **Modèle 2 : Random Forest (brut)** | 0,9301 (+/- 0,0011) | 0,9276 (+/- 0,0012) | 0,9449 (+/- 0,0011) |
+| **Modèle 3 : Random Forest (`class_weight="balanced"`)** | **0,9303 (+/- 0,0016)** | **0,9309 (+/- 0,0014)** | **0,9439 (+/- 0,0014)** |
+
+* **Score final sur le jeu de test (lecture unique) :** **F1 Macro = 0,9367** | **Accuracy Équilibrée = 0,9369** | **Accuracy Globale = 0,9490** (écart CV/Test de `0,0064`, confirmant l'absence de surapprentissage et le gain apporté par le passage à l'échelle sur ~296k produits).
+
+### 3. Synthèse du modèle et enseignements métiers
+* **Phrase de synthèse :** *La forêt aléatoire équilibrée (`RandomForestClassifier(class_weight="balanced")`) atteint un F1 macro de 0,9367 sur le jeu de test sans aucune fuite de données, en s'appuyant de manière cohérente sur les 7 composantes officielles du Nutri-Score (sel, sucres, acides gras saturés, protéines, énergie, fibres et fruits/légumes).*
+* **Audit de fuite validé :** La réintroduction volontaire de `nutriscore_score` fait bondir le F1 macro à **0,9938** (importance par permutation de `0,7586`), tandis que le test automatisé et le contrôle négatif sur `completeness` (`0,9306`) garantissent l'intégrité du modèle retenu.
+* **Pistes d'amélioration issues de l'analyse d'erreurs :** Exclure les boissons alcoolisées (hors périmètre légal Nutri-Score), créer un indicateur explicite pour les produits liquides / à boire (ex. yaourts à boire) et filtrer les fiches aberrantes saisies sur Open Food Facts (ex. confiseries chocolatées ou charcuteries déclarées en `A` avec une confiance modèle > 80 %, ou anchois au sel déclarés en `E` mais prédits `A` par manque de poids sur le sodium extrême).
+
