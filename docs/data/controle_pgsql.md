@@ -24,8 +24,8 @@
 
 | indicateur | valeur |
 | --- | --- |
-| couples_nom_marque_repetes | 21264 |
 | codes_en_double | 0 |
+| couples_nom_marque_repetes | 21264 |
 
 ## bornes_et_coherences
 
@@ -34,9 +34,9 @@
 | satures_superieur_lipides | 158 |
 | sucres_superieur_glucides | 184 |
 | energie_hors_0_900 | 11 |
+| nutriment_hors_0_100 | 0 |
 | sel_different_sodium_x2_5 | 619 |
 | energie_nulle_avec_macronutriments | 0 |
-| nutriment_hors_0_100 | 0 |
 
 ## distribution_nutriscore
 

@@ -29,7 +29,6 @@ python -m src.load_db
 python -m src.run_queries --con pgsql
 ```
 
-
 **Lancement pipeline**
 ```bash
 python -m src.pipeline
@@ -52,7 +51,14 @@ python -m src.export_features --input-dir ./data/parquet/produits --output-dir .
 
 **Génération notebooks/eda_reference.ipynb**
 ```bash
-python -m jupyter nbconvert --to notebook --execute --inplace notebooks/eda_reference.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace notebooks/040_eda_reference.ipynb
+```
+
+**Requêtes de contrôle**
+```bash
+python -m src.control_query_pgsql
+python -m src.control_query_parquet
+python -m src.benchmark_stockage
 ```
 
 **Images et corpus RAG**

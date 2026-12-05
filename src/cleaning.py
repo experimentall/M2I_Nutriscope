@@ -8,8 +8,6 @@ import warnings
 from src.constant import TEXT_TYPE, NUMERIC_TYPE, CSV_SELECTED_NUTRIMENT_COLUMNS, STRATEGIE_PAR_DEFAUT, FLAG_COLUMNS, DATETIME_TYPE
 from dotenv import load_dotenv
 
-pd.options.mode.copy_on_write = True
-
 load_dotenv()
 
 CSV_FILE_CLEAN = os.getenv('CSV_FILE_CLEAN')

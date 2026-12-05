@@ -19,7 +19,7 @@ def execute_query(query: str) -> CursorResult:
     engine.dispose()
 
 def execute() -> None:
-    print('\n---- VOLUMETRIE ----')
+    print('\n---- VOLUMETRIE PGSQL ----')
     for table in TABLES_COUNT:
         result = execute_query(f"SELECT COUNT(*) FROM {table}")
         count = result.scalar()

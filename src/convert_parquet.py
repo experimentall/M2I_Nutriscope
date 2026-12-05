@@ -66,11 +66,11 @@ def execute() -> None:
                 "justification": "Identifiant unique du produit (code-barres), stocké en texte pour conserver les zéros initiaux."
             },
             "created_t": {
-                "type": "BIGINT",
+                "type": "TIMESTAMP",
                 "justification": "Horodatage de création au format Unix Epoch numérique permettant un stockage binaire compact."
             },
             "last_modified_t": {
-                "type": "BIGINT",
+                "type": "TIMESTAMP",
                 "justification": "Horodatage de dernière modification au format Unix Epoch numérique permettant un stockage binaire compact."
             },
             "pnns_groups_1": {
