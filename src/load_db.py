@@ -108,7 +108,8 @@ def execute(df: pd.DataFrame, all_columns: bool = False) -> None:
     df_products = df_merge_products_categories[selected_columns + ['brand_id', 'category_id']].rename(
         columns={
             'product_name': 'name',
-            'product_id': 'id'
+            'product_id': 'id',
+            'fruits-vegetables-legumes_100g_manquant': 'fruits_vegetables_legumes_100g_manquant'
         }
     ).copy()
 

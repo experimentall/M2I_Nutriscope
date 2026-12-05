@@ -8,6 +8,8 @@ import warnings
 from src.constant import TEXT_TYPE, NUMERIC_TYPE, CSV_SELECTED_NUTRIMENT_COLUMNS, STRATEGIE_PAR_DEFAUT, FLAG_COLUMNS, DATETIME_TYPE
 from dotenv import load_dotenv
 
+pd.options.mode.copy_on_write = True
+
 load_dotenv()
 
 CSV_FILE_CLEAN = os.getenv('CSV_FILE_CLEAN')
@@ -62,7 +64,7 @@ def typer_colonnes(df: pd.DataFrame) -> tuple[pd.DataFrame, CompteRendu]:
     for col in NUMERIC:
         resultat[col] = resultat[col].astype("float64")
     for col in DATETIME_TYPE:
-        resultat[col] = pd.to_datetime(resultat[col])
+        resultat[col] = pd.to_datetime(resultat[col], unit="s", errors="coerce")
 
     colonnes_controlees = TEXT_TYPE + NUMERIC + DATETIME_TYPE
     touchees = _lignes_modifiees(df, resultat, colonnes_controlees)
@@ -163,7 +165,7 @@ def normaliser_textes(df: pd.DataFrame) -> tuple[pd.DataFrame, CompteRendu]:
             
             resultat["brands"] = marques_harmonisees
             resultat.loc[~mask_marque_valide, "brands"] = np.nan
-            resultat.drop(columns=["_brands_lower"])
+            resultat = resultat.drop(columns=["_brands_lower"])
         else:
             resultat.loc[~mask_marque_valide, "brands"] = np.nan
 
@@ -413,7 +415,7 @@ def strategie_manquants(df: pd.DataFrame, strategie: dict[str, str]) -> tuple[pd
         if decision == 'garder':
             continue
             
-        elif decision == 'drapeau':
+        elif decision == 'drapeau' and col in resultat.columns:
             resultat[f"{col}_manquant"] = resultat[col].isna()
             drapeaux_crees += 1
             colonnes_traitees += 1
@@ -430,7 +432,10 @@ def strategie_manquants(df: pd.DataFrame, strategie: dict[str, str]) -> tuple[pd
         elif decision == 'supprimer_colonne':
             resultat = resultat.drop(columns=[col])
             colonnes_supprimees += 1
-            
+
+        elif decision in {"mediane_rayon", "mode"}:
+            raise ValueError(f"Imputation statistique '{decision}' interdite avant le split train/test.")
+    
         elif decision == 'mediane_rayon':
             ...
             # # Calcul de la médiane par sous-catégorie et alignement sur la structure du catalogue
@@ -506,10 +511,10 @@ def nettoyer(df: pd.DataFrame) -> tuple[pd.DataFrame, list]:
     df, cr = traiter_categories_vides(df)
     cr_list.append(cr)
 
-    df, cr = borner_nutriments(df)
+    df, cr = normaliser_unites(df)
     cr_list.append(cr)
 
-    df, cr = normaliser_unites(df)
+    df, cr = borner_nutriments(df)
     cr_list.append(cr)
 
     df, cr = corriger_energie(df)
