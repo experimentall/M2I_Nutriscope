@@ -35,3 +35,8 @@ langchain
 psycopg[binary]
 seaborn
 python-pptx
+xgboost
+lightgbm
+catboost
+optuna
+ipywidgets
