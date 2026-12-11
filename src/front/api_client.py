@@ -107,6 +107,9 @@ def handle_api_response(response: requests.Response):
         detail = response.json().get("detail", "Ressource introuvable.")
         return None, detail
     elif response.status_code == 422:
+        detail = response.json().get("detail")
+        if isinstance(detail, str):
+            return None, detail
         return None, "Format invalide (vérifiez que le code-barres ne contient que des chiffres)."
     elif response.status_code == 503:
         detail = response.json().get("detail", "Service temporairement indisponible.")

@@ -11,11 +11,11 @@ def valider_code_barres(code: str) -> str:
 
 
 class ProduitResponse(BaseModel):
-    code: str = Field(..., description="Code-barres EAN du produit", examples=["3017620422003"])
-    nom: str = Field(..., description="Nom commercial du produit", examples=["Pâte à tartiner noisettes"])
-    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Nutella"])
-    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Pâtes à tartiner"])
-    nutriscore: Optional[str] = Field(None, description="Note Nutri-Score (A à E)", examples=["E"])
+    code: str = Field(..., description="Code-barres EAN du produit", examples=["2000000151282"])
+    nom: str = Field(..., description="Nom commercial du produit", examples=["KING FUSION AU NUTELLA"])
+    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Burger King"])
+    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Produits laitiers"])
+    nutriscore: Optional[str] = Field(None, description="Note Nutri-Score (A à E)", examples=["D"])
     bio: bool = Field(False, description="Indique si le produit est certifié bio")
     incomplet: bool = Field(False, description="Indique si les données nutritionnelles sont incomplètes")
     valeurs_100g: Dict[str, Optional[float]] = Field(
@@ -30,10 +30,10 @@ class ProduitResponse(BaseModel):
 
 
 class ScoreResponse(BaseModel):
-    code: str = Field(..., description="Code-barres EAN du produit", examples=["3017620422003"])
-    nom: str = Field(..., description="Nom commercial du produit", examples=["Pâte à tartiner noisettes"])
-    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Nutella"])
-    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Pâtes à tartiner"])
+    code: str = Field(..., description="Code-barres EAN du produit", examples=["2000000151282"])
+    nom: str = Field(..., description="Nom commercial du produit", examples=["KING FUSION AU NUTELLA"])
+    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Burger King"])
+    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Produits laitiers"])
     nutriscore: Optional[str] = Field(
         None,
         description="Note Nutri-Score (A, B, C, D, E) ou null si non calculable",
@@ -48,11 +48,11 @@ class ScoreResponse(BaseModel):
 
 
 class SubstitutResponse(BaseModel):
-    code: str = Field(..., description="Code-barres EAN du produit", examples=["3017620422003"])
-    nom: str = Field(..., description="Nom commercial du produit", examples=["Pâte à tartiner noisettes"])
-    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Nutella"])
-    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Pâtes à tartiner"])
-    nutriscore: Optional[str] = Field(None, description="Note Nutri-Score (A à E)", examples=["B"])
+    code: str = Field(..., description="Code-barres EAN du produit", examples=["2000000151282"])
+    nom: str = Field(..., description="Nom commercial du produit", examples=["KING FUSION AU NUTELLA"])
+    marque: Optional[str] = Field(None, description="Marque du produit", examples=["Burger King"])
+    rayon: str = Field(..., description="Catégorie ou rayon alimentaire", examples=["Produits laitiers"])
+    nutriscore: Optional[str] = Field(None, description="Note Nutri-Score (A à E)", examples=["D"])
     bio: bool = Field(False, description="Indique si le produit est certifié bio")
     incomplet: bool = Field(False, description="Indique si les données nutritionnelles sont incomplètes")
     valeurs_100g: Dict[str, Optional[float]] = Field(
@@ -74,7 +74,10 @@ class ScanMesures(BaseModel):
 
 
 class ScanResponse(BaseModel):
-    identifiant: str = Field(..., description="Code-barres EAN ou nom du produit extrait de l'image", examples=["3017620422003"])
-    est_code_barres: bool = Field(..., description="True si l'identifiant est un code-barres numérique, False si c'est un nom")
-    fiche_catalogue: Optional[ProduitResponse] = Field(None, description="Fiche produit si trouvée dans le catalogue par code-barres")
+    statut: str = Field(..., description="Mode de détection : 'code', 'nom' ou 'nutriments'")
+    identifiant: str = Field(..., description="Code-barres ou nom du produit extrait")
+    est_code_barres: bool = Field(False, description="True si l'identifiant est un code-barres")
+    fiche_catalogue: Optional[ProduitResponse] = None
+    nutriments: Dict[str, Optional[float]] = Field(default_factory=dict)
+    prediction_nutriscore: dict | None = None
     mesures: ScanMesures

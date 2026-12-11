@@ -52,7 +52,7 @@ def afficher_logo_nutriscore(compact: bool = False):
     )
 
 
-def creer_banniere_logo_sidebar() -> Image.Image:
+def creer_banniere_logo_sidebar(dark_mode: bool = False) -> Image.Image:
     largeur_img, hauteur_img = 420, 120
     img = Image.new("RGBA", (largeur_img, hauteur_img), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
@@ -84,16 +84,18 @@ def creer_banniere_logo_sidebar() -> Image.Image:
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
         draw.text((x0 + (w_box - tw) // 2, 8 + (h_box - th) // 2 - 2), lettre, fill="white", font=font_badge)
 
-    # Dessin du nom "NutriScope" centré en dessous
+    # Dessin du nom "NutriScope" adapté au thème (clair ou sombre)
     titre = "NutriScope"
+    couleur_titre = "#F8FAFC" if dark_mode else "#1E293B"
     bbox_t = draw.textbbox((0, 0), titre, font=font_titre)
     tw_t = bbox_t[2] - bbox_t[0]
-    draw.text(((largeur_img - tw_t) // 2, 62), titre, fill="#1E293B", font=font_titre)
+    draw.text(((largeur_img - tw_t) // 2, 62), titre, fill=couleur_titre, font=font_titre)
 
     return img
 
 
-NUTRISCORE_SIDEBAR_LOGO = creer_banniere_logo_sidebar()
+NUTRISCORE_SIDEBAR_LOGO = creer_banniere_logo_sidebar(dark_mode=False)
+NUTRISCORE_SIDEBAR_LOGO_DARK = creer_banniere_logo_sidebar(dark_mode=True)
 
 
 def afficher_badge_nutriscore(nutriscore: str | None):
@@ -591,3 +593,60 @@ def nettoyer_texte_reponse(texte: str, a_des_fiches: bool) -> str:
             lignes.append(ligne)
 
     return "\n".join(lignes).strip()
+
+
+def afficher_prediction_nutriscore(prediction: dict) -> None:
+    """Affiche la note Nutri-Score prédite et le détail des probabilités A à E."""
+    if not prediction:
+        return
+
+    note = str(prediction.get("nutriscore_predit", "?")).upper()
+    confiance = float(prediction.get("confiance", 0)) * 100
+    probas = prediction.get("probabilites") or {}
+    valeurs_approx = prediction.get("valeurs_approximees") or []
+    
+    # Extraction de la couleur et de la description depuis votre dictionnaire existant
+    couleur, description = COULEURS_NUTRISCORE.get(note, ("#6c757d", "Estimation IA"))
+
+    st.markdown("### Estimation du Nutri-Score")
+
+    col_badge, col_detail = st.columns([1, 3])
+
+    # Badge visuel de la note prédite
+    with col_badge:
+        st.markdown(
+            f"""
+            <div style="
+                background-color: {couleur};
+                color: white;
+                border-radius: 14px;
+                padding: 18px 10px;
+                text-align: center;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            ">
+                <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9;">Note estimée</div>
+                <div style="font-size: 3rem; font-weight: 900; line-height: 1.1; margin: 4px 0;">{note}</div>
+                <div style="font-size: 0.85rem; font-weight: 600;">Confiance : {confiance:.1f} %</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # Barres de probabilités détaillées pour A, B, C, D, E
+    with col_detail:
+        st.caption(f"**{description}** — Répartition des probabilités par classe :")
+        for lettre in ["A", "B", "C", "D", "E"]:
+            proba = probas.get(lettre) if lettre in probas else probas.get(lettre.lower(), 0.0)
+            pourcentage = float(proba or 0.0) * 100
+
+            c_lettre, c_barre, c_pct = st.columns([0.5, 4, 1])
+            c_lettre.markdown(f"**{lettre}**")
+            c_barre.progress(min(max(float(proba or 0.0), 0.0), 1.0))
+            c_pct.markdown(f"{pourcentage:.1f} %")
+
+    # Avertissement si des valeurs "<" ont été approximées
+    # if valeurs_approx:
+    #     cles_formatees = ", ".join(valeurs_approx)
+    #     st.caption(
+    #         f"*Note : les valeurs lues avec `<` ({cles_formatees}) ont été estimées à la moitié du seuil indiqué.*"
+    #     )

@@ -1,19 +1,29 @@
 import streamlit as st
 from api_client import ask_assistant, check_auth, scan_etiquette
 from ui_components import (
+    afficher_badge_nutriscore,
     afficher_fiche_detaillee,
     afficher_titre_scanner,
     extraire_produits,
     nettoyer_texte_reponse,
+    afficher_prediction_nutriscore,
 )
 
 check_auth()
 
 afficher_titre_scanner()
-st.caption("Importez la photo d'un produit ou de son code-barres pour l'identifier et obtenir son analyse Nutri-Score.")
+st.caption(
+    "Importez la photo d'un produit, de son code-barres ou de son tableau nutritionnel "
+    "pour l'identifier ou estimer son Nutri-Score par IA."
+)
+st.caption(
+    ":material/smart_toy: **Assistant & Prédiction IA** — Recherche dans le catalogue Open Food Facts "
+    "ou estime le Nutri-Score à partir des valeurs nutritionnelles lues. "
+    "Vérifiez toujours l'étiquette physique du produit."
+)
 
 fichier_image = st.file_uploader(
-    "Photo du produit ou du code-barres",
+    "Photo du produit, du code-barres ou du tableau nutritionnel",
     type=["jpg", "jpeg", "png", "webp"],
 )
 
@@ -22,27 +32,36 @@ if fichier_image is not None:
     with col_img:
         st.image(fichier_image, caption="Aperçu de l'image", width="stretch")
     with col_info:
-        st.info("Cliquez sur **Analyser l'étiquette** pour identifier le produit et interroger l'assistant.")
+        st.info(
+            "Cliquez sur **Analyser l'étiquette** pour identifier le produit dans le catalogue "
+            "ou calculer une estimation de son Nutri-Score."
+        )
 
     _, col_btn = st.columns([3, 1])
     with col_btn:
         lancer_scan = st.button("Analyser l'étiquette", type="primary", width="stretch")
 
     if lancer_scan:
-        with st.spinner("Identification du produit sur l'image..."):
+        with st.spinner("Analyse de l'image et extraction des données nutritionnelles..."):
             scan_data, error = scan_etiquette(fichier_image)
 
         if error:
             st.error(error)
         elif scan_data:
-            # Lecture directe de 'identifiant' renvoyé par chercher_produit
+            statut = scan_data.get("statut")
             nom_ou_code = (scan_data.get("identifiant") or "").strip()
+            fiche_catalogue = scan_data.get("fiche_catalogue")
+            prediction = scan_data.get("prediction_nutriscore")
             nutriments_lus = scan_data.get("nutriments") or {}
-            a_des_nutriments = any(v is not None for v in nutriments_lus.values())
             bloc_assistant = None
 
-            # --- CAS 1 : Un code-barres ou un nom a été trouvé -> Appel à /api/v1/assistant ---
-            if nom_ou_code:
+            # --- CAS 1 : Produit trouvé directement dans le catalogue via code-barres ---
+            if fiche_catalogue:
+                st.success(f"Produit identifié dans le catalogue (code **{nom_ou_code}**) :")
+                afficher_fiche_detaillee(fiche_catalogue)
+
+            # --- CAS 2 : Code-barres inconnu ou Nom détecté -> Appel à /api/v1/assistant ---
+            elif nom_ou_code:
                 type_id = "Code-barres" if scan_data.get("est_code_barres") else "Produit"
                 st.success(f"{type_id} détecté sur l'image : **{nom_ou_code}**")
                 question = f"Donne-moi le Nutri-Score et les valeurs nutritionnelles de '{nom_ou_code}'"
@@ -66,32 +85,43 @@ if fichier_image is not None:
                     for prod in produits:
                         afficher_fiche_detaillee(prod)
 
-            # --- CAS 2 : Espace réservé pour le futur appel API à partir d'une liste de nutriments ---
-            elif a_des_nutriments:
-                st.warning("Aucun nom ni code-barres détecté, mais les valeurs nutritionnelles ont été lues.")
+            # --- CAS 3 : Tableau nutritionnel lu -> Prédiction ---
+            if prediction:
+                st.markdown("### Nutri-Score estimé")
+                afficher_badge_nutriscore(prediction.get("nutriscore_predit"))
 
-                # ==============================================================================
-                # TODO (Futur appel API) : Envoyer `nutriments_lus` vers le futur endpoint
-                # de calcul de Nutri-Score à partir des nutriments.
-                # ==============================================================================
+                if not fiche_catalogue and not nom_ou_code and nutriments_lus:
+                    with st.expander("Valeurs nutritionnelles extraites (pour 100 g)", expanded=True):
+                        libelles = [
+                            ("kcal", "Énergie", "kcal"),
+                            ("lipides", "Matières grasses (Lipides)", "g"),
+                            ("satures", "dont Acides gras saturés", "g"),
+                            ("sucres", "Sucres", "g"),
+                            ("fibres", "Fibres alimentaires", "g"),
+                            ("proteines", "Protéines", "g"),
+                            ("sel", "Sel", "g"),
+                        ]
+                        lignes_tableau = [
+                            {
+                                "Nutriment": nom_affiche,
+                                "Quantité (100 g)": f"{nutriments_lus[cle]} {unite}" if nutriments_lus.get(cle) is not None else "Non renseigné",
+                            }
+                            for cle, nom_affiche, unite in libelles
+                        ]
+                        st.dataframe(lignes_tableau, width="stretch", hide_index=True)
 
-                fiche_provisoire = {
-                    "code": "Non détecté",
-                    "nom": "Produit scanné (sans nom)",
-                    "rayon": "Non renseigné",
-                    "nutriscore": None,
-                    "incomplet": True,
-                    "valeurs_100g": nutriments_lus,
-                }
-                afficher_fiche_detaillee(fiche_provisoire)
 
-            # --- CAS 3 : Rien d'exploitable ---
-            else:
-                st.error("Impossible d'extraire un code-barres ou un nom sur cette image.")
+            # --- CAS 4 : Rien d'exploitable ---
+            if not fiche_catalogue and not nom_ou_code and not prediction:
+                st.error(
+                    "Aucun code-barres, nom de produit ni tableau nutritionnel lisible sur cette photo. "
+                    "Essayez avec une image plus nette, bien éclairée et cadrée face à l'étiquette."
+                )
+
 
             # Affichage des détails techniques des 2 appels (VLM + Assistant)
             mesures_vlm = scan_data.get("mesures")
-            if mesures_vlm or bloc_assistant:
+            if mesures_vlm or bloc_assistant or prediction:
                 with st.expander("Détails techniques"):
                     if mesures_vlm:
                         st.markdown("**1. Extraction Vision (VLM)**")
@@ -108,3 +138,8 @@ if fichier_image is not None:
                         a1.metric("Modèle", bloc_assistant.get("modele", "N/A"))
                         a2.metric("Latence LLM", f"{bloc_assistant.get('latence_s', 0):.2f} s")
                         a3.metric("Tokens (In/Out)", f"{bloc_assistant.get('tokens_entree', 0)} / {bloc_assistant.get('tokens_sortie', 0)}")
+
+                    if prediction:
+                        if mesures_vlm or bloc_assistant:
+                            st.divider()
+                        afficher_prediction_nutriscore(prediction)

@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 from src.api.core.config import settings
 from src.api.core.errors import register_exception_handlers
 from src.api.v1.router import router
-from src.langchain.outils import CatalogueOutils
+from src.assistant_langchain.outils import CatalogueOutils
 import time
 from fastapi import Request
 

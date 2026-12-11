@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from src.api.core.dependencies import get_df, get_outils
 from src.api.schemas.produit import ProduitResponse, ScanResponse, ScoreResponse, SubstitutResponse, valider_code_barres
 from src.api.services import produit
-from src.langchain.outils import CatalogueOutils
+from src.assistant_langchain.outils import CatalogueOutils
 from pydantic import AfterValidator
 from src.api.core.errors import ErrorResponse
 
@@ -18,8 +18,8 @@ CodeProduitPath = Annotated[
         description="Code-barres du produit",
         openapi_examples={
             "nutella": {
-                "summary": "Pâte à tartiner",
-                "value": "3017620422003",
+                "summary": "KING FUSION AU NUTELLA",
+                "value": "2000000151282",
             },
         },
     ),
@@ -81,8 +81,11 @@ def get_produit_substituts(code: CodeProduitPath, outils: CatalogueOutils = Depe
 @router.post(
     "/scanner",
     response_model=ScanResponse,
-    summary="Scanner une étiquette produit via VLM",
-    description="Analyse une photo d'étiquette nutritionnelle ou de code-barres et croise le résultat avec le catalogue.",
+    summary="Scanner une étiquette produit ou un tableau nutritionnel",
+    description=(
+        "Analyse une photo via VLM pour extraire le code-barres, le nom ou les valeurs nutritionnelles, "
+        "puis recherche la fiche dans le catalogue ou estime le Nutri-Score via LightGBM."
+    ),
     responses={
         401: REPONSES_COMMUNES[401],
         422: {"description": "Fichier invalide (format non image) ou étiquette illisible."},

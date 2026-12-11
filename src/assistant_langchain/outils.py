@@ -4,21 +4,24 @@ from pathlib import Path
 import pandas as pd
 from langchain_core.tools import tool
 from dotenv import load_dotenv
-from src.langchain.garde_fous import normaliser_texte
-from src.langchain.substitution import (
+from src.assistant_langchain.garde_fous import normaliser_texte
+from src.assistant_langchain.substitution import (
     NUTRIENT_COLS,
     preparation_donnee,
     compute_scales,
     suggest_substitutes as substitution_suggest_substitutes
 )
 from llama_index.core.vector_stores import MetadataFilter, MetadataFilters
-from src.langchain.indexer import indexer
+from src.assistant_langchain.indexer import indexer
 
 load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent.parent
-TOP_K = 5
-SEUIL_SCORE = 0.35
+TOP_K = 3
+SEUIL_SCORE_DOCS = 0.67    # Seuil strict pour les documents officiels rédigés
+SEUIL_SCORE_FICHES = 0.60  # Seuil plus souple pour les fiches produits structurées
+ECART_SCORE_MAX = 0.04     # Écart maximal autorisé par rapport au meilleur résultat
+
 
 def _nettoyer_texte(valeur, defaut: str = "") -> str:
     """Remplace None, NaN ou 'nan' par la valeur par défaut."""
@@ -26,6 +29,7 @@ def _nettoyer_texte(valeur, defaut: str = "") -> str:
     if texte == "" or texte.lower() in {"nan", "none", "null"}:
         return defaut
     return texte
+
 
 def formater_fiche(ligne: dict) -> dict:
     """Convertit une ligne du catalogue en fiche nutritionnelle JSON standardisée."""
@@ -61,10 +65,9 @@ class CatalogueOutils:
     """Charge le catalogue produits et expose les outils de recherche et de substitution."""
 
     def __init__(self):
-        # parquet = os.getenv("PARQUET_SOURCE")
         exports = sorted(Path("data/exports").glob("features_nutriscore_*.parquet"))
         parquet = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
-        
+
         if not parquet:
             raise ValueError("La variable d'environnement 'PARQUET_SOURCE' n'est pas définie.")
 
@@ -79,18 +82,27 @@ class CatalogueOutils:
         self.df["code"] = self.df["code"].astype(str).str.strip().str.replace(" ", "", regex=False)
         self.df["nom_norm"] = self.df["nom"].astype(str).apply(normaliser_texte)
 
-        # Précalcul des enregistrements et des écarts-types pour le moteur de substitution
+        # # Précalcul des enregistrements et des écarts-types pour le moteur de substitution
         self.enregistrements = self.df.to_dict(orient="records")
         self.scales = compute_scales(self.enregistrements)
 
         # Chargement de l'index vectoriel ChromaDB existant (sans recalculer les embeddings)
         self.index_rag = indexer(forcer_reconstruction=False)
+
+        self.retriever_fiches = self.index_rag.as_retriever(
+            similarity_top_k=TOP_K,
+            filters=MetadataFilters(
+                filters=[MetadataFilter(key="type", value="fiche_produit")]
+            ),
+        )
+
         self.retriever_docs = self.index_rag.as_retriever(
             similarity_top_k=TOP_K,
             filters=MetadataFilters(
                 filters=[MetadataFilter(key="type", value="document_officiel")]
             ),
         )
+
 
     def obtenir_outils(self) -> list:
         """Instancie et retourne les outils LangChain liés au catalogue."""
@@ -161,19 +173,20 @@ class CatalogueOutils:
             À appeler UNIQUEMENT si l'utilisateur demande explicitement une alternative ou un produit plus sain,
             après avoir identifié le code-barres du produit initial avec 'chercher_produit'.
             """
+
             code_clean = code.strip().replace(" ", "")
             if self.df[self.df["code"] == code_clean].empty:
                 return {"statut": "introuvable", "alternatives_saines": []}
 
-            alts = substitution_suggest_substitutes(
-                code_produit=code_clean,
+            alternatives = substitution_suggest_substitutes(
+                code=code_clean,
                 enregistrements=self.enregistrements,
                 k=k,
                 scales=self.scales,
             )
 
             # Formatage identique à chercher_produit pour faciliter la lecture par le LLM
-            alternatives_formatees = [formater_fiche(alt) for alt in alts]
+            alternatives_formatees = [formater_fiche(alternative) for alternative in alternatives]
 
             return {
                 "statut": "ok",
@@ -183,15 +196,33 @@ class CatalogueOutils:
         
         @tool(parse_docstring=True)
         def repondre_source(question: str) -> dict:
-            """Cherche des informations générales sur la nutrition, le Nutri-Score, les repères PNNS ou l'étiquetage dans les documents officiels.
+            """Cherche des informations dans les documents officiels (nutrition, Nutri-Score, PNNS) et dans les fiches produits du catalogue.
 
             Args:
                 question: La question ou le thème recherché, reformulé en une phrase claire.
             """
-            resultats = [
+
+            docs_officiels = [
                 r for r in self.retriever_docs.retrieve(question)
-                if (r.score or 0.0) >= SEUIL_SCORE
+                if (r.score or 0.0) >= SEUIL_SCORE_DOCS
             ]
+            fiches_produits = [
+                r for r in self.retriever_fiches.retrieve(question)
+                if (r.score or 0.0) >= SEUIL_SCORE_FICHES
+            ]
+            docs = docs_officiels + fiches_produits
+
+            # Écart maximal par rapport au meilleur résultat retenu pour éliminer le bruit
+            if docs:
+                meilleur_score = max((r.score or 0.0) for r in docs)
+                seuil_dynamique = meilleur_score - ECART_SCORE_MAX
+                resultats = sorted(
+                    [r for r in docs if (r.score or 0.0) >= seuil_dynamique],
+                    key=lambda r: r.score or 0.0,
+                    reverse=True,
+                )[:TOP_K]
+            else:
+                resultats = []
 
             if not resultats:
                 return {
@@ -205,16 +236,24 @@ class CatalogueOutils:
 
             for r in resultats:
                 meta = r.node.metadata or {}
-                nom_source = meta.get("source", "Document officiel")
-                url = meta.get("url", "")
-                licence = meta.get("licence", "")
+                code = meta.get("code")
+
+                # Si le nœud est une fiche produit (présence d'un code-barres)
+                if code:
+                    nom_produit = meta.get("nom", "Produit sans nom")
+                    nom_source = f"Open Food Facts — {nom_produit} ({code})"
+                    url = meta.get("url", "")
+                    licence = meta.get("licence", "ODbL")
+                else:
+                    nom_source = meta.get("source", "Document officiel")
+                    url = meta.get("url", "")
+                    licence = meta.get("licence", "")
 
                 passages.append({
                     "source": nom_source,
                     "contenu": r.node.get_content(),
                 })
 
-                # Déduplication des sources par titre + URL
                 cle = (nom_source, url)
                 if cle not in sources_vues:
                     sources_vues[cle] = {

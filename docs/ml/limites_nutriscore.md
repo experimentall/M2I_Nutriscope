@@ -1,38 +1,47 @@
-# Note des limites : Ce que le modèle sait et ne sait pas faire
+# Note : Ce que le modèle Nutri-Score sait et ne sait pas faire
 
 ## 1. Ce que le modèle sait faire
 
-Sur le jeu de test de référence (5 965 produits), le modèle LightGBM Tuned affiche une exactitude globale (**Accuracy**) de **91,51 %** et un **F1-Score Macro** de **0,8992**. 
+* **Performance globale de référence :** Sur le jeu de test complet (`59 151` produits issus de `features_nutriscore_20261207.parquet`), le modèle atteint un **F1 Macro de `0.9532`** et une **Accuracy globale de `96.46 %`** (`57 047` prédictions exactes).
+* **Structure et gravité des erreurs :** Lorsque le modèle se trompe (`2 104` produits, soit `3.54 %` du jeu de test), **`84.22 %` des erreurs (`1 772` produits) se limitent à un seul cran d'écart** (ex. B prédit C, ou D prédit E). En cumulant les prédictions exactes et celles à 1 cran d'écart, le modèle situe le produit dans le bon voisinage nutritionnel dans **`99.44 %` des cas** (`58 819` produits sur `59 151`).
+* **Erreurs extrêmes marginales :** Les inversions complètes entre les extrêmes (écart de 4 crans entre A et E) ne représentent que **`25` produits (`0.04 %` du jeu de test)** et correspondent principalement à des anomalies de saisie dans la base Open Food Facts (ex. sablés ou glaces déclarés en A, ou escalope de dinde déclarée en E).
 
-Pour l'utilisateur final, la gravité des erreurs est extrêmement modérée, car la quasi-totalité des prédictions erronées se situent à proximité immédiate de la note réelle :
-- **Prédictions correctes :** 5 453 produits (**91,42 %**).
-- **Écart de 1 cran (ex: B prédit au lieu de A) :** 456 produits (**7,64 %**).
-- **Écart de 2 crans et plus (Erreurs notables) :** Seulement 56 produits (**0,94 %**).
+## 2. Les cas difficiles
 
-Le modèle est donc fiable à **99,06 %** pour restituer la note exacte ou une note adjacente à un cran près.
+* **Les frontières centrales (B/C et D/E) :** L'analyse des matrices de confusion et des probabilités prédites montre que les hésitations se concentrent sur les classes adjacentes **B/C** et **D/E**. Les classes extrêmes (**A** et **E**) sont nettement mieux isolées.
+* **Produits à profil nutritionnel mixte :** Les produits cumulant des apports pénalisants (énergie, graisses saturées ou sel) et des apports favorables (protéines, fibres) se situent numériquement près des seuils de bascule du barème officiel (ex. *Rhubarb & Vanilla Cheesecake* à la frontière D/E).
+* **Données optionnelles manquantes (`NaN`) :** Les variables `fiber_100g` et `fruits-vegetables-legumes_100g` sont fréquemment absentes dans Open Food Facts. Or, ces deux variables apportent des points positifs qui compensent les points négatifs (sucre, graisses) dans le calcul officiel. Leur imputation par la médiane provoque des décalages d'un cran (ex. *Yaourt chèvre fermier myrtille* prédit B au lieu de C).
+* **Règles métier spécifiques non encodées :** Le barème officiel applique des grilles de calcul dérogatoires pour certaines familles (boissons, matières grasses ajoutées, fromages, fruits à coque). Bien que la catégorie PNNS aide le modèle, les sous-cas spécifiques génèrent des hésitations à la frontière B/C (ex. boisson végétale *Alpro Coco*).
 
-## 2. Les classes difficiles
+## 3. Les zones les moins bien couvertes
 
-La classe **D** est la plus difficile à appréhender pour le modèle. Elle obtient le rappel le plus faible des classes standards, car elle subit une double frontière d'incertitude :
-- **Le constat :** Un nombre significatif de produits notés réellement **D** sont classés à tort en **C** ou en **E** par le modèle (visualisable sur la diagonale de la matrice de confusion).
-- **L'erreur la plus aberrante :** Le modèle souffre de cas d'inversion totale sur des produits ultra-spécifiques ou mal catégorisés. Par exemple, les produits *« Craquant rose framboise noir »*, *« Préparation penne toscane épinards tomates »* et *« 2 boudins blancs au foie de canard »* sont enregistrés avec un Nutri-Score réel de **A** mais sont prédits avec une confiance absolue (~100 %) en classe **E**. Cela s'explique par un conflit direct entre des valeurs nutritionnelles brutes défavorables (sucre, sel ou acides gras saturés élevés) et des cas particuliers du barème officiel (comme des bonus liés aux légumes ou fruits non traçables par de simples ratios).
+L'évaluation par rayon (`pnns_groups_1`) sur le jeu de test met en évidence des écarts de performance liés aux règles de calcul et à l'hétérogénéité des catégories :
 
-## 3. Les rayons mal couverts
+* **`Beverages` (effectif test = `5 655`, F1 Macro = `0.8611`) :** C'est le rayon le moins performant (`-0.0921` par rapport à la moyenne globale). Le Nutri-Score applique aux boissons une grille beaucoup plus stricte sur les sucres et l'énergie dès quelques grammes pour 100 ml, et l'absence de variable indiquant la présence d'édulcorants complique la séparation des classes B, C et D.
+* **`Sugary snacks` (effectif test = `18 279`, F1 Macro = `0.9048`) :** Rayon le plus volumineux du jeu de test, il concentre de nombreuses confusions entre D et E en raison de la forte densité calorique et de l'absence fréquente du taux de fibres.
+* **Rayons très bien couverts :** À l'inverse, `Fish Meat Eggs` (effectif = `15 515`, **F1 Macro = `0.9651`**) et `Milk and dairy products` (effectif = `10 581`, **F1 Macro = `0.9425`**) atteignent d'excellents scores grâce à des profils nutritionnels (protéines, lipides, sel) bien discriminés.
+* **Catégories hors périmètre (boissons alcoolisées, eaux, aliments pour nourrissons) :** Ces segments sont absents ou sous-représentés dans le jeu d'évaluation et relèvent de réglementations spécifiques où le Nutri-Score standard ne s'applique pas.
 
-L'analyse des performances par catégorie PNNS 1 (`pnns_groups_1`) met en évidence des disparités majeures :
+## 4. Quand ne pas faire confiance au modèle
 
-- **Alcoholic beverages (Boissons alcoolisées) :** Performance critique avec un **F1-Score Macro de 0,3888**. Le modèle y est structurellement aveugle.
-- **Sugary snacks (Snacks sucrés) :** Performance en retrait avec un **F1-Score Macro de 0,8071**. Ce rayon concentre une forte densité de produits proches des bascules de points (haute teneur en sucre et graisses saturées), entraînant de nombreuses hésitations entre les notes D et E.
+Les règles suivantes doivent être implémentées directement dans le code applicatif en amont et en aval de l'appel à `pipeline.predict_proba()` :
 
-*Note sur les effectifs :* Les rayons comme *Fish Meat Eggs* (F1: 0,9146) ou *Salty snacks* (F1: 0,9073) disposent d'un volume et d'une régularité de données qui permettent au gradient boosting de converger efficacement, contrairement aux boissons où les règles de calcul divergent.
+1. **Incohérence calorique manifeste (erreur de saisie source) :**
+   * **Condition :** `abs(energy_kcal_error) > 100` (écart supérieur à 100 kcal entre l'énergie déclarée `energy-kcal_100g` et l'énergie théorique calculée par la formule d'Atwater : $4 \times \text{protéines} + 4 \times \text{glucides} + 9 \times \text{lipides} + 2 \times \text{fibres}$) ou `energy-kcal_100g > 900`.
+   * **Action :** **Bloquer la prédiction** et signaler une anomalie sur les valeurs nutritionnelles (ex. cas du *Thé noir litchi* déclaré à 697 kcal et 60 g de graisses saturées).
 
-## 4. Quand ne pas faire confiance au modèle (Règles métiers)
+2. **Prédiction incertaine à la frontière entre deux grades :**
+   * **Condition :** Écart entre les deux probabilités les plus élevées inférieur à `0.15` (`p_top1 - p_top2 < 0.15`) ou confiance maximale inférieure à `0.60` (`max(proba) < 0.60`).
+   * **Action :** **Afficher un avertissement d'incertitude** à l'utilisateur en mentionnant les deux grades les plus probables (ex. « Note estimée : B ou C »).
 
-Pour sécuriser l'expérience utilisateur et éviter l'affichage de notes aberrantes, l'application doit intercepter les prédictions et s'abstenir d'afficher un résultat dès lors que l'une des règles automatiques suivantes est validée :
+3. **Absence des variables nutritionnelles de base :**
+   * **Condition :** Au moins une des 7 variables nutritionnelles obligatoires (`energy-kcal_100g`, `fat_100g`, `saturated-fat_100g`, `carbohydrates_100g`, `sugars_100g`, `proteins_100g`, `salt_100g`) est manquante (`NaN`).
+   * **Action :** **Ne pas afficher de prédiction** (l'imputation par la médiane fausse le calcul réglementaire) et inviter l'utilisateur à compléter le tableau nutritionnel.
 
-- **Règle 1 (Filtre Rayon Alcool) :** Si `pnns_groups_1 == "Alcoholic beverages"`, **bloquer l'affichage** de la prédiction. 
-  * *Justification :* Le barème officiel du Nutri-Score applique aux boissons alcoolisées une grille spécifique basée sur le degré d'alcool, une variable totalement absente de nos features actuelles. Le modèle n'a pas les moyens d'avoir raison.
-- **Règle 2 (Seuil d'hésitation sur les frontières) :** Si la différence de probabilité entre les deux classes les plus probables (`top1_prob - top2_prob`) est **inférieure à 0,15**, et que ce duo de tête appartient aux paires `{b, c}` ou `{d, e}`, **marquer la note comme "Incertaine"** ou forcer une vérification humaine.
-  * *Justification :* Le modèle montre une forte indécision sur les frontières de notation pour les produits complexes (ex: *Original BBQ Sauce* prédit D au lieu de E, ou *Frosted mini wheats* proche de la bascule).
-- **Règle 3 (Incohérence Atwater majeure) :** Si la variable dérivée calculée par le préprocesseur `energy_kcal_error` (Écart entre l'énergie calculée via les macronutriments et l'énergie déclarée) est **supérieure à 150 kcal** en valeur absolue, **rejeter le produit** et lever une alerte de qualité de donnée.
-  * *Justification :* Le modèle s'appuie massivement sur la cohérence des nutriments (formule d'Atwater). Une erreur trop élevée signale un produit mal saisi dans la base Open Food Facts, ce qui fausse mathématiquement la prédiction du gradient boosting.
+4. **Rayon des boissons avec données optionnelles manquantes :**
+   * **Condition :** `pnns_groups_1 == 'Beverages'` ET (`fruits-vegetables-legumes_100g` est `NaN` OU `p_top1 < 0.80`).
+   * **Action :** **Marquer la prédiction comme indicative** en raison de la sensibilité élevée de la grille boissons (F1 Macro de `0.8611` sur ce segment).
+
+5. **Produits hors périmètre réglementaire :**
+   * **Condition :** `pnns_groups_1` inconnu ou appartenant aux boissons alcoolisées (`Alcoholic beverages`).
+   * **Action :** **S'abstenir de prédire** et indiquer que le produit n'est pas éligible au calcul standard du Nutri-Score.

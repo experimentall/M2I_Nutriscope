@@ -123,3 +123,10 @@ L'audit exploratoire met en évidence 5 problèmes majeurs liés au caractère c
 * **Audit de fuite validé :** La réintroduction volontaire de `nutriscore_score` fait bondir le F1 macro à **0,9938** (importance par permutation de `0,7586`), tandis que le test automatisé et le contrôle négatif sur `completeness` (`0,9306`) garantissent l'intégrité du modèle retenu.
 * **Pistes d'amélioration issues de l'analyse d'erreurs :** Exclure les boissons alcoolisées (hors périmètre légal Nutri-Score), créer un indicateur explicite pour les produits liquides / à boire (ex. yaourts à boire) et filtrer les fiches aberrantes saisies sur Open Food Facts (ex. confiseries chocolatées ou charcuteries déclarées en `A` avec une confiance modèle > 80 %, ou anchois au sel déclarés en `E` mais prédits `A` par manque de poids sur le sodium extrême).
 
+---
+
+## TP 16 — Segmentation / Substitution
+
+* **Fait :** Segmentation du catalogue (295 402 produits) en 5 segments métier nommés par K-Means (`k=5`), implémentation du moteur de substitution v1 (`src/assistant_base/substitution.py`) validé par tests unitaires, et évaluation manuelle sur 20 cas réels (`pertinence moyenne : 1,56 / 2`, 71 % de suggestions pertinentes).
+* **Décidé :** Fixer la barrière de distance nutritionnelle `MAX_DISTANCE` à **3,95** (90e percentile, laissant 27 % de produits mal notés sans substitut pour préserver la cohérence culinaire), ajouter une règle de garde limitant la hausse des sucres à +10 %, et exclure les produits infantiles des substitutions adultes (`F2`/`F3`).
+* **Bloqué :** Certains produits bruts ou très spécifiques (sucre en morceaux, comté, pâte feuilletée — 4 cas `F1`) n'ont pas d'alternative mieux notée sous le seuil de distance, et la granularité de certaines étiquettes `categories_tags` d'Open Food Facts génère encore des confusions d'usage (4 cas `F2`/`F3`) à filtrer côté API.

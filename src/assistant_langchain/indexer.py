@@ -2,9 +2,11 @@ import json
 import os
 from pathlib import Path
 import chromadb
+from chromadb import Collection
 from dotenv import load_dotenv
 from llama_index.core import Document, Settings, StorageContext, VectorStoreIndex
 from llama_index.core.node_parser import SentenceSplitter
+from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
@@ -17,15 +19,23 @@ DOSSIER_CHROMA = RACINE / "data" / "chroma_db"
 COLLECTION_NAME = "fiche"
 CLES = ("code", "nom", "marque", "rayon", "nutriscore", "source", "licence")
 
-MODELE_EMBED = os.environ.get("LLM_EMBEDDINGS", "qwen3-embedding:0.6b")
-OLLAMA_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1").replace("/v1", "").rstrip("/")
+PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
+MODELE_EMBED = os.getenv("LLM_EMBEDDINGS", "qwen/qwen3-embedding-8b")
 
-# Configuration globale de LlamaIndex
-Settings.embed_model = OllamaEmbedding(
-    model_name=MODELE_EMBED,
-    base_url=OLLAMA_URL,
-    embed_batch_size=32,
-)
+if PROVIDER == "openai":
+    Settings.embed_model = OpenAIEmbedding(
+        model_name=MODELE_EMBED,
+        api_base=os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
+        api_key=os.getenv("LLM_API_KEY"),
+        embed_batch_size=32,
+    )
+else:
+    OLLAMA_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1").replace("/v1", "").rstrip("/")
+    Settings.embed_model = OllamaEmbedding(
+        model_name=MODELE_EMBED,
+        base_url=OLLAMA_URL,
+        embed_batch_size=32,
+    )
 
 
 def preparer_metadonnees(meta: dict[str, str]) -> dict[str, str]:
@@ -114,10 +124,17 @@ def preparer_noeuds() -> list:
     return noeuds
 
 
-def obtenir_collection_chroma():
+def obtenir_collection_chroma(reinitialiser: bool = False) -> Collection:
     """Ouvre ou crée la collection ChromaDB persistée sur disque."""
     DOSSIER_CHROMA.mkdir(parents=True, exist_ok=True)
     client_chroma = chromadb.PersistentClient(path=str(DOSSIER_CHROMA))
+
+    if reinitialiser:
+        try:
+            client_chroma.delete_collection(name=COLLECTION_NAME)
+        except Exception:
+            pass
+
     return client_chroma.get_or_create_collection(
         name=COLLECTION_NAME,
         metadata={"hnsw:space": "cosine"},
@@ -126,7 +143,7 @@ def obtenir_collection_chroma():
 
 def indexer(forcer_reconstruction: bool = True) -> VectorStoreIndex:
     """Indexe les nœuds dans ChromaDB ou charge l'index existant."""
-    collection = obtenir_collection_chroma()
+    collection = obtenir_collection_chroma(reinitialiser=forcer_reconstruction)
     vector_store = ChromaVectorStore(chroma_collection=collection)
 
     # Si l'index existe déjà et qu'on ne force pas la reconstruction, on le recharge directement

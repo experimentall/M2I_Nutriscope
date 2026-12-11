@@ -48,7 +48,6 @@ def formater_fiche(ligne: dict) -> dict:
 
 class CatalogueOutils:
     def __init__(self):
-        # source = CURRENT_PATH.parent / os.getenv("PARQUET_SOURCE")
         exports = sorted(Path("data/exports").glob("features_nutriscore_*.parquet"))
         source = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
 

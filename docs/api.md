@@ -9,7 +9,7 @@ Généré par `scripts/generate_api_docs.py` depuis `/openapi.json` : **Swagger 
 | `GET` | `/api/v1/produits/{code}` | Consulter la fiche d'un produit | 200, 401, 404, 422 | jeton |
 | `GET` | `/api/v1/produits/{code}/score` | Consulter le Nutri-Score d'un produit | 200, 401, 404, 422 | jeton |
 | `GET` | `/api/v1/produits/{code}/substituts` | Suggérer des alternatives plus saines | 200, 401, 404, 422 | jeton |
-| `POST` | `/api/v1/produits/scanner` | Scanner une étiquette produit via VLM | 200, 401, 422 | jeton |
+| `POST` | `/api/v1/produits/scanner` | Scanner une étiquette produit ou un tableau nutritionnel | 200, 401, 422 | jeton |
 | `POST` | `/api/v1/assistant` | Interroger l'assistant nutritionnel NutriScope | 200, 401, 422, 503 | jeton |
 
 ## Schémas (DTO)
@@ -22,7 +22,7 @@ Généré par `scripts/generate_api_docs.py` depuis `/openapi.json` : **Swagger 
 - **HealthResponse** : `status` (facultatif)
 - **ProduitResponse** : `code`, `nom`, `marque` (facultatif), `rayon`, `nutriscore` (facultatif), `bio` (facultatif), `incomplet` (facultatif), `valeurs_100g` (facultatif)
 - **ScanMesures** : `modele`, `latence_s`, `tokens_entree` (facultatif), `tokens_sortie` (facultatif)
-- **ScanResponse** : `identifiant`, `est_code_barres`, `fiche_catalogue` (facultatif), `mesures`
+- **ScanResponse** : `statut`, `identifiant`, `est_code_barres` (facultatif), `fiche_catalogue` (facultatif), `nutriments` (facultatif), `prediction_nutriscore` (facultatif), `mesures`
 - **ScoreResponse** : `code`, `nom`, `marque` (facultatif), `rayon`, `nutriscore` (facultatif), `bio` (facultatif)
 - **SubstitutResponse** : `code`, `nom`, `marque` (facultatif), `rayon`, `nutriscore` (facultatif), `bio` (facultatif), `incomplet` (facultatif), `valeurs_100g` (facultatif)
 - **TokenResponse** : `access_token`, `token_type` (facultatif)

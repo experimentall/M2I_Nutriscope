@@ -13,10 +13,10 @@ load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent
 
-TAILLE_MAX_IMAGE = (640, 640)   # Réduit la taille pour limiter les vision tokens et la VRAM
-QUALITE_JPEG = 85               # Bon compromis entre poids Base64 et lisibilité des chiffres
-MAX_TOKENS_IDENTIFICATION = 80  # Plafonne la sortie pour la recherche rapide d'identifiant
-KEEP_ALIVE_VLM = 0 # "5m"       # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
+TAILLE_MAX_IMAGE = (640, 640)    # Réduit la taille pour limiter les vision tokens et la VRAM
+QUALITE_JPEG = 85                # Bon compromis entre poids Base64 et lisibilité des chiffres
+MAX_TOKENS_IDENTIFICATION = 1500 # Évite toute troncature due aux tokens de réflexion 
+KEEP_ALIVE_VLM = 0 # "5m"        # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
 
 CLES_NUTRIMENTS = [
     "kj",
@@ -38,8 +38,7 @@ Structure attendue :
 {
   "produit": {
     "nom": "texte ou null",
-    "marque": "texte ou null",
-    "code_barres": "texte ou null"
+    "code": "texte ou null"
   },
   "base": "100 g" ou "100 ml" ou null,
   "nutriments": {
@@ -53,12 +52,11 @@ Structure attendue :
     "proteines": nombre ou null,
     "sel": nombre ou null
   },
-  "inferieur_a": ["liste des clés de nutriments lues avec '<'"],
-  "ingredients": ["ingredient 1", "ingredient 2"] ou null
+  "inferieur_a": ["liste des clés de nutriments lues avec '<'"]
 }
 
 Règles d'extraction :
-- Pour "code_barres", lis tous les chiffres imprimés sous les barres, y compris le premier chiffre isolé tout à gauche (un code EAN-13 européen comporte 13 chiffres).
+- Pour "code", lis tous les chiffres imprimés sous les barres, y compris le premier chiffre isolé tout à gauche (13 chiffres pour un EAN-13).
 - Utilise le point comme séparateur décimal pour les nombres (ex: 4.5).
 - Si une valeur est précédée de '<' (ex: "< 0,5 g"), inscris la valeur numérique (0.5) dans "nutriments" et ajoute le nom de la clé dans "inferieur_a".
 - Si une information est absente de l'image, mets null.
@@ -69,11 +67,20 @@ PROMPT_IMAGE = """Extrais uniquement le nom et le code-barres EAN-13 du produit 
 {"nom": "texte ou null", "code_barres": "chiffres ou null"}
 Règle : pour "code_barres", lis tous les chiffres imprimés sous les barres, y compris le premier chiffre isolé tout à gauche (13 chiffres pour un EAN-13)."""
 
-CLIENT = OpenAI(
-    base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
-    api_key=os.getenv("LLM_API_KEY", "ollama"),
-)
-MODELE_IMAGE = os.getenv("LLM_IMAGE", "qwen3-vl:8b-instruct")
+PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
+
+if PROVIDER == "openai":
+    CLIENT = OpenAI(
+        base_url=os.getenv("LLM_BASE_URL", "https://openrouter.ai"),
+        api_key=os.getenv("LLM_API_KEY"),
+    )
+    MODELE_IMAGE = os.getenv("LLM_IMAGE", "qwen/qwen3-vl-8b-instruct")
+else:
+    CLIENT = OpenAI(
+        base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
+        api_key=os.getenv("LLM_API_KEY", "ollama"),
+    )
+    MODELE_IMAGE = os.getenv("LLM_IMAGE", "qwen3-vl:8b-instruct")
 
 
 def nettoyer_code_barres(code: str | None) -> str | None:
@@ -127,16 +134,22 @@ def _appeler_vlm(image: str | Path | BytesIO, prompt: str, max_tokens: int | Non
         }
     ]
 
+    # Paramètres spécifiques selon le fournisseur
+    if PROVIDER == "openai":
+        extra_body = {}
+    else:
+        extra_body = {
+            "keep_alive": KEEP_ALIVE_VLM,
+            "options": {"num_ctx": 2048},
+        }
+
     debut = time.perf_counter()
     reponse = CLIENT.chat.completions.create(
         model=MODELE_IMAGE,
         messages=messages,
         temperature=0,  # Déterministe pour l'extraction de données
         max_tokens=max_tokens,
-        extra_body={
-            "keep_alive": KEEP_ALIVE_VLM,
-            "options": {"num_ctx": 2048}, # 2048 ; largement suffisant pour 1 image 640x640 + un prompt court
-        },
+        extra_body=extra_body,
     )
     latence_s = round(time.perf_counter() - debut, 2)
 
@@ -152,7 +165,11 @@ def _appeler_vlm(image: str | Path | BytesIO, prompt: str, max_tokens: int | Non
 def scanner_etiquette(image: str | Path | BytesIO) -> dict:
     """Extrait les informations nutritionnelles et l'identifiant produit via VLM."""
 
-    contenu_nettoye, latence_s, tokens_entree, tokens_sortie = _appeler_vlm(image, PROMPT_TEXTE)
+    contenu_nettoye, latence_s, tokens_entree, tokens_sortie = _appeler_vlm(
+        image,
+        PROMPT_TEXTE,
+        max_tokens=MAX_TOKENS_IDENTIFICATION,
+    )
 
     try:
         donnees_lues = json.loads(contenu_nettoye)
@@ -163,28 +180,32 @@ def scanner_etiquette(image: str | Path | BytesIO) -> dict:
             "brut": contenu_nettoye,
         }
 
-    produit = donnees_lues.get("produit") or {"nom": None, "marque": None, "code_barres": None}
-    produit["code_barres"] = nettoyer_code_barres(produit.get("code_barres"))
+    produit = donnees_lues.get("produit") or {"nom": None, "code": None}
+    produit["code"] = nettoyer_code_barres(produit.get("code"))
+
+    statut = 'illisible'
+    nutriments = donnees_lues.get("nutriments") or {}
+
+    if produit["code"]:
+        statut = "code"
+    elif produit["nom"]:
+        statut = "nom"
+    elif any(v is not None for v in nutriments.values()):
+        statut = "nutriments"
 
     resultat = {
-        "statut": "non_verifie",
+        "statut": statut,
         "produit": produit,
         "base": donnees_lues.get("base"),
         "nutriments": donnees_lues.get("nutriments") or {},
         "inferieur_a": donnees_lues.get("inferieur_a") or [],
-        "ingredients": donnees_lues.get("ingredients"),
-        "fiche_catalogue": None,
-        "ecarts": [],
-        "alertes": [],
         "mesures": {
-            "appels_modele": 1,
+            "modele": MODELE_IMAGE,
             "latence_s": latence_s,
             "tokens_entree": tokens_entree,
             "tokens_sortie": tokens_sortie,
         },
     }
-
-    print(f"{latence_s} s, {tokens_entree} tokens en entrée, {tokens_sortie} en sortie")
 
     return resultat
 
@@ -207,6 +228,7 @@ def chercher_produit(image: str | Path | BytesIO) -> str:
     try:
         donnees_lues = json.loads(contenu_nettoye)
     except json.JSONDecodeError:
+        print(f"[DEBUG JSON VLM] Réponse brute : {contenu_nettoye!r}")
         return {"identifiant": "", "mesures": mesures}
 
     code = nettoyer_code_barres(donnees_lues.get("code_barres")) or ""

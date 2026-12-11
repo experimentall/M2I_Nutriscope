@@ -8,6 +8,10 @@ check_auth()
 
 afficher_titre_assistant(variante="robot_nutri")
 st.caption("Posez une question sur un produit, comparez deux articles ou demandez des conseils nutritionnels.")
+st.caption(
+    ":material/smart_toy: **Assistant IA** — Répond uniquement à partir du catalogue Open Food Facts et des guides officiels (PNNS). "
+    "L'IA peut commettre des erreurs : vérifiez toujours l'étiquette physique du produit."
+)
 
 # Mapping
 NUTRIMENTS_MAP = {
@@ -112,7 +116,7 @@ def nettoyer_texte_reponse(texte: str, a_des_fiches: bool) -> str:
 with st.form("form_assistant"):
     question = st.text_area(
         "Votre question",
-        value="Donne-moi le Nutri-Score et les valeurs nutritionnelles de 34315743 et explique ce qui pèse sur son score",
+        placeholder="Ex. : Donne moi le Nutri-Score et les valeurs nutritionnelles de 2000000151282 et explique ce qui pèse sur son score",
         max_chars=1000,
         height=100,
     )

@@ -70,6 +70,16 @@ python -m src.pipeline --step export --force   # 4. Export ML figé (train/test 
 
 ---
 
+## Entraînement du Modèle ML (Nutri-Score)
+
+Entraîne le pipeline complet retenu (**LightGBM** avec hyperparamètres optimisés) sur le jeu d'export figé et génère le fichier `models/LightGBM_nutriscope.pkl` :
+
+```bash
+python -m src.train_modele_nutriscore
+```
+
+---
+
 ## Assistants IA & RAG
 
 * **Assistant de base :** `notebooks/assistant_base.ipynb`
@@ -80,7 +90,7 @@ python -m src.pipeline --step export --force   # 4. Export ML figé (train/test 
 * **Assistant base + RAG :** `notebooks/assistant_base_rag.ipynb`
 * **Assistant LangChain :** `notebooks/langchain.ipynb`
   ```bash
-  python -m src.langchain.indexer
+  python -m src.assistant_langchain.indexer
   ```
 
 ---

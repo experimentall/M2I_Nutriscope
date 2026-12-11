@@ -5,9 +5,9 @@
 | rayon | nb_produits | part_pourcentage |
 | --- | --- | --- |
 | milk-and-dairy-products | 56237 | 16.82 |
-| fish-meat-eggs | 82171 | 24.58 |
 | sugary-snacks | 101934 | 30.49 |
 | cereals-and-potatoes | 51303 | 15.35 |
+| fish-meat-eggs | 82171 | 24.58 |
 | beverages | 42678 | 12.77 |
 
 ## completude
@@ -43,8 +43,8 @@
 | grade | nb_produits | part_pourcentage | score_moyen_energie |
 | --- | --- | --- | --- |
 | C | 52821 | 15.8 | 180.8778454644358 |
-| A | 35994 | 10.77 | 204.53417657920667 |
 | unknown | 33566 | 10.04 | 245.14249430700548 |
+| A | 35994 | 10.77 | 204.53417657920667 |
 | B | 28189 | 8.43 | 150.06716836024736 |
 | E | 99283 | 29.7 | 388.53516009964545 |
 | D | 84470 | 25.27 | 281.38386961704134 |

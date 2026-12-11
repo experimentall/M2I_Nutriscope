@@ -1,35 +1,35 @@
-# ADR-001 : Choix de LightGBM Tuned comme modèle de classification pour le Nutri-Score
+# ADR-001 : Modèle retenu pour la prédiction du Nutri-Score
 
 ## Contexte
 
-L'objectif est de déployer un modèle de classification capable de prédire fidèlement la note Nutri-Score (`nutriscore_grade`) des produits alimentaires à partir de leurs caractéristiques nutritionnelles. Le volume de données nécessite une solution industrialisable, capable d'absorber des mises à jour régulières. Les contraintes du projet imposent un arbitrage rigoureux entre la performance globale (F1-score macro), l'exactitude brute (Accuracy), la rapidité d'inférence par produit pour les API temps réel (latence), et l'empreinte de stockage sur le serveur (taille du modèle).
+L'application doit prédire automatiquement le grade Nutri-Score (5 classes : A, B, C, D, E) d'un produit alimentaire à partir de ses valeurs nutritionnelles pour 100 g, de son niveau de transformation (NOVA, additifs) et de ses catégories PNNS. 
+
+Sept modèles issus de trois familles (linéaire, bagging, gradient boosting) ont été comparés à conditions strictement égales sur le jeu de données complet (`features_nutriscore_20261207.parquet`) : même pipeline de prétraitement (ratios nutritionnels et écart calorique d'Atwater), mêmes 5 plis de validation croisée stratifiée et même jeu de test final (59 151 produits). Le modèle déployé doit maximiser le score F1 Macro tout en conservant une empreinte mémoire réduite (< 50 Mo) et une latence d'inférence inférieure à 1 ms par produit.
 
 ## Options considérées
 
-Les métriques ci-dessous proviennent des phases de validation croisée (5 plis) et d'évaluation sur le jeu de test contenant **5 965 produits**. La latence correspond au temps de prédiction total divisé par 5 965. La taille a été mesurée après sérialisation via `joblib.dump` et application de `Path.stat().st_size`.
-
-| Critères | Option 1 : HistGradientBoosting (Baseline) | Option 2 : XGBoost Tuned (Optuna) | Option 3 : LightGBM Tuned (Optuna) |
+| Option | F1 Macro (Test) | Coût (Taille / Latence / Fit) | Autre critère |
 | :--- | :--- | :--- | :--- |
-| **Performance (F1-Score Macro)** | 0,8909 (+/- 0,0050) | 0,8975 (+/- 0,0064) | **0,8992 (+/- 0,0073)** |
-| **Performance (Accuracy)** | 90,87 % | 91,40 % | **91,51 %** |
-| **Latence (par produit)** | **0,000008 s** (0,047s / 5 965) | 0,000011 s (0,068s / 5 965) | 0,000024 s (0,143s / 5 965) |
-| **Taille (sur disque)** | ~1,2 Mo | ~2,8 Mo | **~750 Ko** |
-| **Explicabilité** | Moyenne (Feature Importances globales) | Moyenne (Feature Importances globales) | Moyenne (Feature Importances globales) |
-| **Maintenance** | Faible (Scikit-Learn natif) | Moyenne (Dépendance externe XGBoost) | Moyenne (Dépendance externe LightGBM) |
-| **Coût de réentraînement** | Faible (Ajustement : 1,875 s) | Élevé (Ajustement : 7,298 s) | Faible (Ajustement : 2,392 s) |
+| Régression logistique | `0.7816` | `0.01 Mo` / `0.0013 ms` / `9.16 s` | Sous-apprentissage sévère (linéaire), incapable de capturer les seuils du barème. |
+| Random Forest (défaut) | `0.9360` | `414.92 Mo` / `0.0051 ms` / `7.17 s` | Trop lourd sur disque (> 400 Mo) pour un déploiement léger. |
+| HistGradientBoosting (défaut) | `0.9195` | `0.92 Mo` / `0.0065 ms` / `6.87 s` | Performance en retrait par rapport aux autres algorithmes de boosting. |
+| XGBoost (défaut) | `0.9435` | `2.11 Mo` / `0.0035 ms` / `6.92 s` | Très bon équilibre natif, excellente rapidité d'inférence. |
+| CatBoost (défaut) | `0.9448` | `3.04 Mo` / `0.0030 ms` / `58.35 s` | Temps d'entraînement 8 à 13 fois plus long que ses concurrents. |
+| LightGBM (défaut) | `0.9340` | `1.68 Mo` / `0.0078 ms` / `4.49 s` | Entraînement le plus rapide, base idéale pour l'optimisation. |
+| **LightGBM (réglé Optuna)** | **`0.9532`** | **`17.24 Mo` / `0.0293 ms` / `17.93 s`** | **Meilleur score global, gain statistiquement significatif (+0.0255 en CV).** |
 
 ## Décision
 
-Nous retenons le modèle LightGBM Tuned pour l'attribution des notes Nutri-Score.
+Nous retenons **LightGBM avec les hyperparamètres optimisés par Optuna** (`n_estimators=315`, `max_depth=11`, `num_leaves=105`, `learning_rate=0.0873`, `min_child_samples=14`).
 
 ## Conséquences
 
-- **Avantages permanents :** L'option choisie maximise l'exactitude globale avec une **Accuracy de 91,51 %** et offre la meilleure représentativité des classes minoritaires (**F1 Macro de 0,8992**). De plus, son empreinte mémoire est la plus faible de toutes les architectures de Gradient Boosting évaluées (**~750 Ko sur disque**), optimisant le stockage au sein de l'image Docker de production. Le coût d'ajustement reste très maîtrisé (**2,392 s**) pour des réentraînements automatisés fréquents.
-- **Inconvénients et sacrifices :** Nous sacrifions une légère fraction de vitesse d'inférence, la latence par produit s'élevant à **0,000024 s** contre 0,000008 s pour la baseline Scikit-Learn. Cela reste néanmoins largement en deçà du seuil critique toléré pour nos API (1 ms). L'introduction de la bibliothèque `lightgbm` ajoute également une dépendance externe à maintenir dans l'environnement virtuel du projet.
+* **Gain de performance significatif :** Le F1 Macro en validation croisée progresse de `+0.0255` par rapport au modèle par défaut (`0.9561` contre `0.9306`), un écart supérieur à 15 fois l'écart-type (`0.0010`), permettant de surpasser XGBoost et CatBoost sur le jeu de test (`0.9532` F1 Macro et `96.46 %` d'Accuracy).
+* **Contraintes d'infrastructure respectées :** Le pipeline sérialisé pèse **17.24 Mo** (contre 414.92 Mo pour Random Forest) et prédit un produit en **0.0293 ms** (plus de 34 000 produits par seconde), ce qui autorise une intégration directe dans une API sans matériel spécialisé.
+* **Compromis acceptés :** L'optimisation augmente la taille du fichier modèle par 10 (`1.68 Mo` à `17.24 Mo`) et multiplie le temps d'entraînement complet par 4 (`4.49 s` à `17.93 s`), ce qui reste négligeable pour des réentraînements périodiques. La maintenance nécessite de conserver la dépendance `lightgbm` dans l'environnement de production.
 
 ## Ce qui déclencherait une révision
 
-La décision sera réévaluée si l'un des événements suivants survient :
-1. Une dégradation de la performance globale constatée en production où l'**Accuracy Équilibrée descend en dessous de 85 %** sur un échantillon glissant de 10 000 nouveaux produits étiquetés.
-2. Une modification des exigences de l'infrastructure d'accueil imposant une latence d'inférence par produit strictement inférieure à **0,000010 s**, rendant obligatoire le passage à *HistGradientBoosting*.
-3. Une évolution réglementaire du Nutri-Score nécessitant une explicabilité stricte et auditable des décisions au niveau local (Shapley values insuffisantes), ce qui forcerait un retour à une *Régression Logistique* malgré sa faible exactitude brute de 80,28 %.
+* Si le **F1 Macro** de LightGBM en production ou sur un nouveau jeu de validation chute sous celui de **XGBoost** de plus de deux écarts-types (`> 0.0020`) sur trois évaluations consécutives.
+* Si une nouvelle contrainte d'embarquement (ex. exécution côté client/mobile) impose une taille de modèle strictement inférieure à **5 Mo**, auquel cas **XGBoost par défaut** (`2.11 Mo`, F1 Macro `0.9435`) deviendrait l'option retenue.
+* Si l'algorithme officiel du Nutri-Score évolue (ex. intégration de nouvelles règles sur les édulcorants ou la viande rouge), imposant un réentraînement complet et une réévaluation des familles de modèles.

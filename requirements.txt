@@ -40,3 +40,8 @@ lightgbm
 catboost
 optuna
 ipywidgets
+langchain-ollama
+langsmith
+llama-index-core
+llama-index-llms-ollama
+langchain-openai

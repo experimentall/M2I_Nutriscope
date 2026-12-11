@@ -11,7 +11,7 @@ EXEMPLES = {
     "1_fiche_produit": {
         "summary": "Fiche nutritionnelle + explication Nutri-Score",
         "value": {
-            "question": "Donne-moi le Nutri-Score et les valeurs nutritionnelles de 34315743 et explique ce qui pèse sur son score"
+            "question": "Donne-moi le Nutri-Score et les valeurs nutritionnelles de 2000000151282 et explique ce qui pèse sur son score"
         },
     },
     "2_comparaison": {
@@ -33,7 +33,7 @@ EXEMPLES = {
     "6_substitution": {
         "summary": "Alternative plus saine dans le rayon",
         "value": {
-            "question": "Le produit 34315743 a un mauvais score : quelle alternative plus saine me recommandes-tu dans le catalogue ?"
+            "question": "Le produit 2000000151282 a un mauvais score : quelle alternative plus saine me recommandes-tu dans le catalogue ?"
         },
     },
 }

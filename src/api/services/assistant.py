@@ -1,6 +1,6 @@
 from fastapi import HTTPException, status
 from src.api.schemas.assistant import AssistantRequest, AssistantResponse
-from src.langchain.assistant import Assistant
+from src.assistant_langchain.assistant import Assistant
 
 
 def generate_assistant_reply(
