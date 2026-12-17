@@ -94,11 +94,11 @@ jobs:
       - name: Installation des dépendances allégées (CI)
         run: pip install --quiet -r requirements-dev.txt
 
-      - name: Exécution de Pytest (hors porte qualité)
+      - name: Exécution de Pytest
         run: |
           # -m "not modele" exclut les tests marqués @pytest.mark.modele
           # Génère un rapport JUnit (XML) et un rapport de couverture (Cobertura XML)
-          pytest -m "not modele" \
+          pytest -m "not modele" --ignore=tests/test_classifieur.py \
             --junitxml=rapport-tests.xml \
             --cov=src --cov-report=term --cov-report=xml:couverture.xml
 

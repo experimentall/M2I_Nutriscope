@@ -27,6 +27,7 @@ matplotlib
 seaborn
 tensorflow
 mlflow==3.18.0
+ipython
 
 # --- Assistants IA & RAG ---
 openai
@@ -34,4 +35,5 @@ langchain
 langchain-core
 langchain-openai
 langchain-community
+langchain-ollama
 chromadb
