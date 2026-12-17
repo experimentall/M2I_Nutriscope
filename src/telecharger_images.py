@@ -6,6 +6,7 @@
 Écrit data/images/<rayon>/<code>.jpg (version 400 px). Relancer le script ne retélécharge
 que ce qui manque. Photos : CC BY-SA, contributeurs Open Food Facts.
 """
+
 import argparse
 import csv
 import http.client
@@ -27,7 +28,9 @@ def telecharger(ligne, dest):
         return "déjà là"
     for essai in range(ESSAIS):
         try:
-            with urllib.request.urlopen(BUCKET + ligne["cle_s3"], timeout=60) as reponse:
+            with urllib.request.urlopen(
+                BUCKET + ligne["cle_s3"], timeout=60
+            ) as reponse:
                 contenu = reponse.read()
             break
         except (OSError, http.client.HTTPException):
@@ -43,10 +46,16 @@ def telecharger(ligne, dest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rayons", nargs="+", help="5 à 8 rayons de votre périmètre")
-    parser.add_argument("--liste", action="store_true", help="affiche les rayons disponibles")
+    parser.add_argument(
+        "--liste", action="store_true", help="affiche les rayons disponibles"
+    )
     parser.add_argument("--dest", type=Path, default=Path("data") / "images")
-    parser.add_argument("--manifest", type=Path, default=ICI / "../wip/manifest_bucket.csv")
-    parser.add_argument("--fils", type=int, default=8, help="téléchargements simultanés")
+    parser.add_argument(
+        "--manifest", type=Path, default=ICI / "../wip/manifest_bucket.csv"
+    )
+    parser.add_argument(
+        "--fils", type=int, default=8, help="téléchargements simultanés"
+    )
     args = parser.parse_args()
 
     with args.manifest.open(encoding="utf-8", newline="") as fichier:

@@ -2,6 +2,7 @@ import duckdb
 
 PARQUET_PATH = "data/parquet/produits/**/*.parquet"
 
+
 def execute() -> None:
     con = duckdb.connect()
 
@@ -53,7 +54,9 @@ def execute() -> None:
         ORDER BY completeness_pct DESC, total_products DESC
     """).fetchall()
     for rayon, total, avec_ns, pct in completude:
-        print(f"Rayon: {rayon} | Total: {total:,} | Avec NS: {avec_ns:,} | Completude: {pct}%")
+        print(
+            f"Rayon: {rayon} | Total: {total:,} | Avec NS: {avec_ns:,} | Completude: {pct}%"
+        )
 
     print("\n---- DOUBLONS CODE RESTANTS ----")
     doublons = con.execute(f"""
@@ -63,6 +66,7 @@ def execute() -> None:
         HAVING COUNT(*) > 1
     """).fetchall()
     print(f"Doublons trouves : {len(doublons)}")
+
 
 if __name__ == "__main__":
     execute()

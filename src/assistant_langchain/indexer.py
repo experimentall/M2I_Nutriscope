@@ -1,13 +1,16 @@
+import contextlib
 import json
 import os
 from pathlib import Path
+
 import chromadb
 from chromadb import Collection
+from chromadb.errors import NotFoundError
 from dotenv import load_dotenv
 from llama_index.core import Document, Settings, StorageContext, VectorStoreIndex
 from llama_index.core.node_parser import SentenceSplitter
-from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.embeddings.ollama import OllamaEmbedding
+from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 load_dotenv()
@@ -25,12 +28,16 @@ MODELE_EMBED = os.getenv("LLM_EMBEDDINGS", "qwen/qwen3-embedding-8b")
 if PROVIDER == "openai":
     Settings.embed_model = OpenAIEmbedding(
         model_name=MODELE_EMBED,
-        api_base=os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
+        api_base=os.getenv("LLM_BASE_URL", "https://openrouter.ai"),
         api_key=os.getenv("LLM_API_KEY"),
         embed_batch_size=32,
     )
 else:
-    OLLAMA_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1").replace("/v1", "").rstrip("/")
+    OLLAMA_URL = (
+        os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")
+        .replace("/v1", "")
+        .rstrip("/")
+    )
     Settings.embed_model = OllamaEmbedding(
         model_name=MODELE_EMBED,
         base_url=OLLAMA_URL,
@@ -75,9 +82,13 @@ def preparer_noeuds() -> list:
             for info in infos
             if (chemin_txt := DOSSIER_FICHES / f"{info['code']}.txt").exists()
         ]
-        noeuds_fiches = SentenceSplitter(chunk_size=10_000, chunk_overlap=0).get_nodes_from_documents(fiches_docs)
+        noeuds_fiches = SentenceSplitter(
+            chunk_size=10_000, chunk_overlap=0
+        ).get_nodes_from_documents(fiches_docs)
         for n in noeuds_fiches:
-            n.id_ = n.ref_doc_id  # Conserve l'ID exact 'fiche_{code}' pour l'idempotence dans Chroma
+            n.id_ = (
+                n.ref_doc_id
+            )  # Conserve l'ID exact 'fiche_{code}' pour l'idempotence dans Chroma
         noeuds.extend(noeuds_fiches)
 
     # Documents officiels : découpés en morceaux avec chevauchement
@@ -130,10 +141,8 @@ def obtenir_collection_chroma(reinitialiser: bool = False) -> Collection:
     client_chroma = chromadb.PersistentClient(path=str(DOSSIER_CHROMA))
 
     if reinitialiser:
-        try:
+        with contextlib.suppress(NotFoundError, ValueError):
             client_chroma.delete_collection(name=COLLECTION_NAME)
-        except Exception:
-            pass
 
     return client_chroma.get_or_create_collection(
         name=COLLECTION_NAME,
@@ -156,7 +165,9 @@ def indexer(forcer_reconstruction: bool = True) -> VectorStoreIndex:
     if not noeuds:
         raise FileNotFoundError("Aucun document ou fiche trouvé dans data/corpus.")
 
-    print(f"Vectorisation et insertion de {len(noeuds)} nœuds dans ChromaDB avec {MODELE_EMBED}...")
+    print(
+        f"Vectorisation et insertion de {len(noeuds)} nœuds dans ChromaDB avec {MODELE_EMBED}..."
+    )
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
     index = VectorStoreIndex(
         nodes=noeuds,
@@ -164,7 +175,9 @@ def indexer(forcer_reconstruction: bool = True) -> VectorStoreIndex:
         show_progress=True,
     )
 
-    print(f"Indexation terminée : {collection.count()} nœuds disponibles dans {DOSSIER_CHROMA}.")
+    print(
+        f"Indexation terminée : {collection.count()} nœuds disponibles dans {DOSSIER_CHROMA}."
+    )
     return index
 
 

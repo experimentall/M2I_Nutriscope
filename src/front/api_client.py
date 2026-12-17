@@ -1,15 +1,16 @@
-import os
 import datetime
+import os
 import time
+
 import requests
 import streamlit as st
 from dotenv import load_dotenv
 
 load_dotenv()
 
-BASE_URL = os.getenv('API_BASE_URL', 'http://127.0.0.1:8000')
-TIMEOUT = int(os.getenv('API_TIMEOUT', 60))
-TIMEOUT_SCAN = int(os.getenv('API_TIMEOUT_SCAN', 120))
+BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+TIMEOUT = int(os.getenv("API_TIMEOUT", "60"))
+TIMEOUT_SCAN = int(os.getenv("API_TIMEOUT_SCAN", "120"))
 
 
 def sync_session_from_cookies():
@@ -56,11 +57,15 @@ def login(username: str, password: str, cookie_manager) -> tuple[bool, str]:
             st.session_state["username"] = username
             # Nettoyage du flag de déconnexion
             st.session_state.pop("just_logged_out", None)
-            
+
             # Sauvegarde dans un cookie navigateur (valable 24h)
             expires = datetime.datetime.now() + datetime.timedelta(days=1)
-            cookie_manager.set("nutriscore_token", token, expires_at=expires, key="set_token")
-            cookie_manager.set("nutriscore_user", username, expires_at=expires, key="set_user")
+            cookie_manager.set(
+                "nutriscore_token", token, expires_at=expires, key="set_token"
+            )
+            cookie_manager.set(
+                "nutriscore_user", username, expires_at=expires, key="set_user"
+            )
 
             # Laisse 0.5s au composant frontend pour enregistrer les cookies avant le st.rerun()
             time.sleep(0.5)
@@ -81,7 +86,7 @@ def logout(cookie_manager=None):
     st.session_state.pop("username", None)
     # Active le drapeau 'just_logged_out' et écrase le cookie avec une date expirée en plus du delete()
     st.session_state["just_logged_out"] = True
-    
+
     cm = cookie_manager or st.session_state.get("_cookie_manager")
     if cm is not None:
         try:
@@ -101,7 +106,9 @@ def handle_api_response(response: requests.Response):
         return response.json(), None
     elif response.status_code == 401:
         logout()
-        st.session_state["auth_error"] = "Votre session a expiré. Veuillez vous reconnecter."
+        st.session_state["auth_error"] = (
+            "Votre session a expiré. Veuillez vous reconnecter."
+        )
         st.rerun()
     elif response.status_code == 404:
         detail = response.json().get("detail", "Ressource introuvable.")
@@ -110,7 +117,10 @@ def handle_api_response(response: requests.Response):
         detail = response.json().get("detail")
         if isinstance(detail, str):
             return None, detail
-        return None, "Format invalide (vérifiez que le code-barres ne contient que des chiffres)."
+        return (
+            None,
+            "Format invalide (vérifiez que le code-barres ne contient que des chiffres).",
+        )
     elif response.status_code == 503:
         detail = response.json().get("detail", "Service temporairement indisponible.")
         return None, detail
@@ -118,23 +128,38 @@ def handle_api_response(response: requests.Response):
 
 
 def get_produit(code: str):
-    res = requests.get(f"{BASE_URL}/api/v1/produits/{code}", headers=get_headers(), timeout=TIMEOUT)
+    res = requests.get(
+        f"{BASE_URL}/api/v1/produits/{code}", headers=get_headers(), timeout=TIMEOUT
+    )
     return handle_api_response(res)
 
 
 def get_score(code: str):
-    res = requests.get(f"{BASE_URL}/api/v1/produits/{code}/score", headers=get_headers(), timeout=TIMEOUT)
+    res = requests.get(
+        f"{BASE_URL}/api/v1/produits/{code}/score",
+        headers=get_headers(),
+        timeout=TIMEOUT,
+    )
     return handle_api_response(res)
 
 
 def get_substituts(code: str):
-    res = requests.get(f"{BASE_URL}/api/v1/produits/{code}/substituts", headers=get_headers(), timeout=TIMEOUT)
+    res = requests.get(
+        f"{BASE_URL}/api/v1/produits/{code}/substituts",
+        headers=get_headers(),
+        timeout=TIMEOUT,
+    )
     return handle_api_response(res)
 
 
 def ask_assistant(question: str):
     payload = {"question": question}
-    res = requests.post(f"{BASE_URL}/api/v1/assistant", json=payload, headers=get_headers(), timeout=TIMEOUT)
+    res = requests.post(
+        f"{BASE_URL}/api/v1/assistant",
+        json=payload,
+        headers=get_headers(),
+        timeout=TIMEOUT,
+    )
     return handle_api_response(res)
 
 

@@ -56,7 +56,9 @@ for outil in outils:
     with st.container(border=True):
         st.markdown(f"#### {outil['titre']}")
         st.write(outil["description"])
-        st.page_link(outil["page"], label=outil["label"], icon=":material/arrow_forward:")
+        st.page_link(
+            outil["page"], label=outil["label"], icon=":material/arrow_forward:"
+        )
 
 st.divider()
 
@@ -66,23 +68,25 @@ m1.metric(
     label="Produits analysés",
     value="~300 000",
     delta="Base complète Open Food Facts",
-    delta_color="off"
+    delta_color="off",
 )
 m2.metric(
     label="100 % fiable et officiel",
     value="3 guides",
     delta="Programme National Nutrition Santé (PNNS)",
-    delta_color="off"
+    delta_color="off",
 )
 m3.metric(
     label="Outils intelligents",
     value="5 modules",
     delta="Fiche, Score, Alternatives, Scan & IA",
-    delta_color="off"
+    delta_color="off",
 )
 
 st.markdown("#### Exemples de codes-barres prêts à tester")
-st.caption("Copiez un code-barres ci-dessous pour le tester dans **Fiche Produit**, **Nutri-Score** ou **Alternatives** :")
+st.caption(
+    "Copiez un code-barres ci-dessous pour le tester dans **Fiche Produit**, **Nutri-Score** ou **Alternatives** :"
+)
 
 # Exemples de produits issus de votre catalogue (codes présents dans vos tests)
 exemples = [
@@ -93,7 +97,6 @@ exemples = [
 
 cols_ex = st.columns(len(exemples))
 for col, ex in zip(cols_ex, exemples):
-    with col:
-        with st.container(border=True):
-            st.markdown(f"**{ex['produit']}**")
-            st.code(ex["code"], language=None)
+    with col, st.container(border=True):
+        st.markdown(f"**{ex['produit']}**")
+        st.code(ex["code"], language=None)

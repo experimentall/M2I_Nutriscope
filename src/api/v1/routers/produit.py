@@ -1,12 +1,20 @@
+from typing import Annotated
+
 import pandas as pd
-from typing import Annotated, List
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
+from pydantic import AfterValidator
+
 from src.api.core.dependencies import get_df, get_outils
-from src.api.schemas.produit import ProduitResponse, ScanResponse, ScoreResponse, SubstitutResponse, valider_code_barres
+from src.api.core.errors import ErrorResponse
+from src.api.schemas.produit import (
+    ProduitResponse,
+    ScanResponse,
+    ScoreResponse,
+    SubstitutResponse,
+    valider_code_barres,
+)
 from src.api.services import produit
 from src.assistant_langchain.outils import CatalogueOutils
-from pydantic import AfterValidator
-from src.api.core.errors import ErrorResponse
 
 router = APIRouter()
 
@@ -30,18 +38,24 @@ REPONSES_COMMUNES = {
     401: {
         "model": ErrorResponse,
         "description": "Non authentifié (token JWT manquant, invalide ou expiré).",
-        "content": {"application/json": {"example": {"detail": "Token invalide ou expiré"}}},
+        "content": {
+            "application/json": {"example": {"detail": "Token invalide ou expiré"}}
+        },
     },
     404: {
         "model": ErrorResponse,
         "description": "Produit introuvable dans le catalogue.",
         "content": {
             "application/json": {
-                "example": {"detail": "Le produit avec le code '0000000000000' est introuvable."}
+                "example": {
+                    "detail": "Le produit avec le code '0000000000000' est introuvable."
+                }
             }
         },
     },
-    422: {"description": "Paramètre invalide (le code-barres doit contenir uniquement des chiffres)."},
+    422: {
+        "description": "Paramètre invalide (le code-barres doit contenir uniquement des chiffres)."
+    },
 }
 
 
@@ -52,7 +66,10 @@ REPONSES_COMMUNES = {
     description="Retourne les informations générales d'un produit (nom, marque, rayon) à partir de son code-barres.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
+def get_produit(
+    code: CodeProduitPath,
+    df: Annotated[pd.DataFrame, Depends(get_df)],
+):
     return produit.get_produit_by_code(code, df)
 
 
@@ -63,18 +80,24 @@ def get_produit(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
     description="Retourne la note Nutri-Score (A à E, ou null si non renseignée) d'un produit identifié par son code-barres.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit_score(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
+def get_produit_score(
+    code: CodeProduitPath,
+    df: Annotated[pd.DataFrame, Depends(get_df)],
+):
     return produit.get_score_by_code(code, df)
 
 
 @router.get(
     "/{code}/substituts",
-    response_model=List[SubstitutResponse],
+    response_model=list[SubstitutResponse],
     summary="Suggérer des alternatives plus saines",
     description="Propose jusqu'à 3 alternatives nutritionnellement plus saines dans le même rayon que le produit demandé.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit_substituts(code: CodeProduitPath, outils: CatalogueOutils = Depends(get_outils)):
+def get_produit_substituts(
+    code: CodeProduitPath,
+    outils: Annotated[CatalogueOutils, Depends(get_outils)],
+):
     return produit.get_substituts_by_code(code, outils)
 
 
@@ -88,12 +111,17 @@ def get_produit_substituts(code: CodeProduitPath, outils: CatalogueOutils = Depe
     ),
     responses={
         401: REPONSES_COMMUNES[401],
-        422: {"description": "Fichier invalide (format non image) ou étiquette illisible."},
+        422: {
+            "description": "Fichier invalide (format non image) ou étiquette illisible."
+        },
     },
 )
 async def post_produit_scanner(
-    file: UploadFile = File(..., description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"),
-    df: pd.DataFrame = Depends(get_df),
+    file: Annotated[
+        UploadFile,
+        File(description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"),
+    ],
+    df: Annotated[pd.DataFrame, Depends(get_df)],
 ):
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(

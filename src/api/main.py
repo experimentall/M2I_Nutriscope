@@ -1,12 +1,14 @@
+import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
+
 from src.api.core.config import settings
 from src.api.core.errors import register_exception_handlers
 from src.api.v1.router import router
 from src.assistant_langchain.outils import CatalogueOutils
-import time
-from fastapi import Request
+
 
 def create_app() -> FastAPI:
     @asynccontextmanager
@@ -14,9 +16,9 @@ def create_app() -> FastAPI:
         app.state.outils = CatalogueOutils()
         app.state.df = app.state.outils.df.copy()
         print("Assistant LangChain prêt !")
-        
+
         yield  # L'API tourne et répond aux requêtes
-        
+
         print("Arrêt de l'assistant LangChain.")
 
     app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
@@ -29,7 +31,9 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         duree_ms = round((time.perf_counter() - debut) * 1000, 2)
         response.headers["X-Process-Time-Ms"] = str(duree_ms)
-        print(f"[LATENCE] {request.method} {request.url.path} -> {response.status_code} ({duree_ms} ms)")
+        print(
+            f"[LATENCE] {request.method} {request.url.path} -> {response.status_code} ({duree_ms} ms)"
+        )
         return response
 
     register_exception_handlers(app)
@@ -41,5 +45,6 @@ def create_app() -> FastAPI:
     app.include_router(router, prefix=settings.API_V1_STR)
 
     return app
+
 
 app = create_app()

@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+
 import chromadb
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -23,7 +24,7 @@ client_openai = OpenAI(
 
 
 def embed_lot(textes: list[str], taille_lot: int = 32) -> list[list[float]]:
-    """Vectorise une liste de textes sans préfixe (format document pour qwen3-embedding)."""    
+    """Vectorise une liste de textes sans préfixe (format document pour qwen3-embedding)."""
     vecteurs = []
     for i in range(0, len(textes), taille_lot):
         lot = textes[i : i + taille_lot]
@@ -32,7 +33,9 @@ def embed_lot(textes: list[str], taille_lot: int = 32) -> list[list[float]]:
     return vecteurs
 
 
-def decouper_texte(texte: str, taille: int = 800, chevauchement: int = 150) -> list[str]:
+def decouper_texte(
+    texte: str, taille: int = 800, chevauchement: int = 150
+) -> list[str]:
     """Découpe un texte long en chunks avec chevauchement sur les paragraphes/espaces."""
     texte = texte.strip()
     if len(texte) <= taille:
@@ -58,6 +61,7 @@ def decouper_texte(texte: str, taille: int = 800, chevauchement: int = 150) -> l
         debut = max(debut + 1, fin - chevauchement)
     return chunks
 
+
 def preparer_metadonnees(meta: dict[str, str]) -> dict[str, str]:
     resultat = {}
     for cle in CLES:
@@ -72,6 +76,7 @@ def preparer_metadonnees(meta: dict[str, str]) -> dict[str, str]:
 
     return resultat
 
+
 def preparer_chunks() -> tuple[list[str], list[str], list[dict]]:
     """Charge les fiches et les documents et renvoie (ids, textes, metadonnees)."""
     ids, textes, metadonnees = [], [], []
@@ -85,7 +90,9 @@ def preparer_chunks() -> tuple[list[str], list[str], list[dict]]:
             if chemin_txt.exists():
                 ids.append(f"fiche_{info['code']}")
                 textes.append(chemin_txt.read_text(encoding="utf-8").strip())
-                metadonnees.append(preparer_metadonnees(info) | {"type": "fiche_produit"})
+                metadonnees.append(
+                    preparer_metadonnees(info) | {"type": "fiche_produit"}
+                )
 
     # Documents officiels (découpage avec chevauchement)
     manifeste_path = DOSSIER_DOCS / "manifeste.jsonl"
@@ -110,12 +117,14 @@ def preparer_chunks() -> tuple[list[str], list[str], list[dict]]:
                     ids.append(f"doc_{doc_id}_chunk_{idx}")
                     # textes.append(chunk)
                     textes.append(f"{titre_source}\n{chunk}")
-                    metadonnees.append({
-                        "type": "document_officiel",
-                        "source": titre_source,
-                        "url": info["url"],
-                        "licence": info["licence"],
-                    })
+                    metadonnees.append(
+                        {
+                            "type": "document_officiel",
+                            "source": titre_source,
+                            "url": info["url"],
+                            "licence": info["licence"],
+                        }
+                    )
 
     return ids, textes, metadonnees
 
@@ -148,7 +157,9 @@ def indexer() -> None:
             metadatas=metadonnees[i : i + taille_lot],
         )
 
-    print(f"Indexation terminée : {collection.count()} chunks disponibles dans {DOSSIER_CHROMA}.")
+    print(
+        f"Indexation terminée : {collection.count()} chunks disponibles dans {DOSSIER_CHROMA}."
+    )
 
 
 if __name__ == "__main__":

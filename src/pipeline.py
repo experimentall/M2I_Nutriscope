@@ -1,11 +1,17 @@
 import argparse
 import os
 import time
+
 import pandas as pd
 from dotenv import load_dotenv
 
 from src.cleaning import creation_csv_clean, generer_rapport, nettoyer
-from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, NUMERIC_TYPE, TEXT_TYPE, DATETIME_TYPE
+from src.constant import (
+    CSV_SELECTED_NUTRIMENT_COLUMNS,
+    DATETIME_TYPE,
+    NUMERIC_TYPE,
+    TEXT_TYPE,
+)
 from src.convert_parquet import execute as execute_parquet
 from src.create_db import execute as execute_create
 from src.export_features import execute as execute_export
@@ -19,12 +25,15 @@ CSV_FILE_CLEAN = os.getenv("CSV_FILE_CLEAN", "./data/source/openfoodfacts.clean.
 SQL_FILE_BDD = os.getenv("SQL_FILE_BDD_PIPELINE", "./src/database/schema_pipeline.sql")
 NUMERIC = NUMERIC_TYPE + CSV_SELECTED_NUTRIMENT_COLUMNS
 
+
 def charger_csv(chemin: str, clean: bool = False) -> pd.DataFrame:
     print(f"Chargement du fichier : {chemin}")
     df = pd.read_csv(
         chemin,
         dtype={c: "string" for c in set(TEXT_TYPE)},
-        converters={col: lambda val: pd.to_numeric(val, errors="coerce") for col in NUMERIC},
+        converters={
+            col: lambda val: pd.to_numeric(val, errors="coerce") for col in NUMERIC
+        },
     )
 
     if clean:
@@ -34,6 +43,7 @@ def charger_csv(chemin: str, clean: bool = False) -> pd.DataFrame:
 
     return df
 
+
 def etape_clean() -> pd.DataFrame:
     print("\n--- ETAPE 1 : NETTOYAGE ET RAPPORT ---")
     df_brut = charger_csv(CSV_SOURCE, clean=False)
@@ -41,6 +51,7 @@ def etape_clean() -> pd.DataFrame:
     generer_rapport(df_brut, df_propre, cr_list, "./docs/data/rapport_nettoyage.md")
     creation_csv_clean(df_propre)
     return df_propre
+
 
 def etape_db(df_propre: pd.DataFrame | None = None) -> None:
     print("\n--- ETAPE 2 : BASE DE DONNEES POSTGRESQL ---")
@@ -50,17 +61,22 @@ def etape_db(df_propre: pd.DataFrame | None = None) -> None:
     execute_load(df_propre)
     execute_queries("pgsql")
 
+
 def etape_parquet() -> None:
     print("\n--- ETAPE 3 : EXPORT PARQUET PARTITIONNE ---")
     execute_parquet()
     execute_queries("parquet")
 
+
 def etape_export(force: bool = False) -> None:
     print("\n--- ETAPE 4 : EXPORT FEATURES ML FIGE ---")
     execute_export(force=force)
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Orchestrateur du pipeline de donnees NutriScope.")
+    parser = argparse.ArgumentParser(
+        description="Orchestrateur du pipeline de donnees NutriScope."
+    )
     parser.add_argument(
         "--step",
         type=str,
@@ -94,7 +110,10 @@ def main() -> None:
 
     duree = time.perf_counter() - debut
     minutes, secondes = divmod(int(duree), 60)
-    print(f"\nPipeline termine avec succes en {minutes} min {secondes} s ({duree:.2f} s).")
+    print(
+        f"\nPipeline termine avec succes en {minutes} min {secondes} s ({duree:.2f} s)."
+    )
+
 
 if __name__ == "__main__":
     main()

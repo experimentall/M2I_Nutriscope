@@ -1,19 +1,26 @@
 from io import BytesIO
+
 import pandas as pd
-from typing import List
 from fastapi import HTTPException
+
 from src.api.core.errors import ProduitNotFoundError
-from src.api.schemas.produit import ProduitResponse, ScanResponse, ScoreResponse, SubstitutResponse
+from src.api.schemas.produit import (
+    ProduitResponse,
+    ScanResponse,
+    ScoreResponse,
+    SubstitutResponse,
+)
 from src.assistant_langchain.outils import CatalogueOutils, formater_fiche
-from src.scanner import scanner_etiquette
 from src.predire import predire_depuis_scan
+from src.scanner import scanner_etiquette
+
 
 def _fetch_produit(code: str, df: pd.DataFrame) -> dict:
     produit = df.loc[df["code"].astype(str) == str(code)]
 
     if produit.empty:
         raise ProduitNotFoundError(code)
-    
+
     # Remplace les NaN de pandas par None pour Pydantic
     produit = produit.iloc[0].where(pd.notnull(produit.iloc[0]), None).to_dict()
 
@@ -47,7 +54,9 @@ def get_score_by_code(code: str, df: pd.DataFrame) -> ScoreResponse:
     )
 
 
-def get_substituts_by_code(code: str, outils: CatalogueOutils) -> List[SubstitutResponse]:
+def get_substituts_by_code(
+    code: str, outils: CatalogueOutils
+) -> list[SubstitutResponse]:
     data = _fetch_substitute(code, outils)
 
     if data.get("statut") == "introuvable":
@@ -92,7 +101,9 @@ def scan_produit_image(contenu_image: bytes, df: pd.DataFrame) -> ScanResponse:
         except ProduitNotFoundError:
             # Si absent du catalogue mais nutriments présents, on tente la prédiction
             if any(v is not None for v in nutriments.values()):
-                prediction = predire_depuis_scan(nutriments, resultat["base"], inferieur_a)
+                prediction = predire_depuis_scan(
+                    nutriments, resultat["base"], inferieur_a
+                )
     elif resultat["statut"] == "nom":
         pass
     elif resultat["statut"] == "nutriments":

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 # Les imports du projet viennent après sys.path.insert : Python doit d'abord connaître le dossier src/.
 # « noqa: E402 » demande à l'outil de style (ruff) d'accepter ces imports placés après du code.
-from src.api.main import create_app  # noqa: E402
+from src.api.main import create_app
 
 
 def main() -> None:
@@ -21,13 +21,22 @@ def main() -> None:
     title = f"# Contrat de l'API {schema['info']['title']} — version {schema['info']['version']}"
     origin = "Généré par `scripts/generate_api_docs.py` depuis `/openapi.json` : **Swagger fait foi**."
     origin += " Ce fichier n'est qu'une vue lisible."
-    lines = [title, "", origin, "", "| Méthode | Route | Résumé | Codes de réponse | Accès |", "|---|---|---|---|---|"]
+    lines = [
+        title,
+        "",
+        origin,
+        "",
+        "| Méthode | Route | Résumé | Codes de réponse | Accès |",
+        "|---|---|---|---|---|",
+    ]
     for path, operations in schema["paths"].items():
         for method, detail in operations.items():
             # Une route qui déclare une sécurité (OAuth2) demande un jeton ; les autres sont publiques
             access = "jeton" if detail.get("security") else "public"
             codes = ", ".join(detail["responses"])
-            lines.append(f"| `{method.upper()}` | `{path}` | {detail.get('summary', '')} | {codes} | {access} |")
+            lines.append(
+                f"| `{method.upper()}` | `{path}` | {detail.get('summary', '')} | {codes} | {access} |"
+            )
     lines += ["", "## Schémas (DTO)", ""]
     for name, definition in sorted(schema["components"]["schemas"].items()):
         fields = []
@@ -41,7 +50,9 @@ def main() -> None:
     route_count = 0
     for operations in schema["paths"].values():
         route_count += len(operations)
-    print(f"docs/api.md : {route_count} routes, {len(schema['components']['schemas'])} schémas")
+    print(
+        f"docs/api.md : {route_count} routes, {len(schema['components']['schemas'])} schémas"
+    )
 
 
 if __name__ == "__main__":

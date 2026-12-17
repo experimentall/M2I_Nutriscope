@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "API Nutriscope"
     API_V1_STR: str = "/api/v1"
@@ -9,7 +10,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        extra="ignore"  # Ignore les autres variables du .env
+        extra="ignore",  # Ignore les autres variables du .env
     )
+
 
 settings = Settings()

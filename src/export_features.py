@@ -1,26 +1,37 @@
-#!/usr/bin/env python3
-
 import argparse
 import datetime
 import hashlib
 import json
 import os
-import sys
+import shutil
 import subprocess
+import sys
+
 import duckdb
+
 from src.constant import STRATEGIE_PAR_DEFAUT
 
 SEED = 42
 TEST_RATIO = 0.20
 
-def get_git_commit():
+
+def get_git_commit() -> str:
     """Récupère le hash du commit Git actuel."""
-    try:
-        return subprocess.check_output(['git', 'rev-parse', 'HEAD']).decode('ascii').strip()
-    except Exception:
+    git_executable = shutil.which("git")
+    if not git_executable:
         return "unknown"
 
-def compute_sha256(filepath):
+    try:
+        return (
+            subprocess.check_output([git_executable, "rev-parse", "HEAD"])
+            .decode("ascii")
+            .strip()
+        )
+    except (subprocess.SubprocessError, OSError):
+        return "unknown"
+
+
+def compute_sha256(filepath: str) -> str:
     """Calcule l'empreinte SHA-256 d'un fichier."""
     sha256_hash = hashlib.sha256()
     with open(filepath, "rb") as f:
@@ -28,22 +39,27 @@ def compute_sha256(filepath):
             sha256_hash.update(byte_block)
     return sha256_hash.hexdigest()
 
+
 def execute(
     input_dir: str = "./data/parquet/produits",
     output_dir: str = "./data/exports",
     force: bool = False,
 ) -> str:
-    today_str = datetime.datetime.now().strftime("%Y%m%d")
-    
+    now_utc = datetime.datetime.now(datetime.UTC)
+    today_str = now_utc.strftime("%Y%m%d")
+
     parquet_filename = f"features_nutriscore_{today_str}.parquet"
     json_filename = f"schema_nutriscore_{today_str}.json"
-    
+
     parquet_path = os.path.join(output_dir, parquet_filename)
     json_path = os.path.join(output_dir, json_filename)
 
     # Protection contre l'écrasement silencieux
     if os.path.exists(parquet_path) and not force:
-        print(f"Erreur : Le fichier '{parquet_path}' existe déjà. Utilisez --force pour forcer.", file=sys.stderr)
+        print(
+            f"Erreur : Le fichier '{parquet_path}' existe déjà. Utilisez --force pour forcer.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     os.makedirs(output_dir, exist_ok=True)
@@ -53,7 +69,7 @@ def execute(
     parquet_path_clean = parquet_path.replace("\\", "/")
 
     print(f"Extraction, filtrage et stratification déterministe (seed={SEED})...")
-    
+
     # Requête DuckDB : Tri déterministe par Hash pour assurer la même affectation produit par produit
     query = f"""
         WITH filtered_data AS (
@@ -116,11 +132,15 @@ def execute(
         ORDER BY code ASC  -- Ordre final figé pour l'empreinte SHA-256
     """
 
-    duckdb.execute(f"COPY ({query}) TO '{parquet_path_clean}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+    duckdb.execute(
+        f"COPY ({query}) TO '{parquet_path_clean}' (FORMAT PARQUET, COMPRESSION ZSTD)"
+    )
 
     # Récupération des effectifs précis pour le schema.json
-    row_count = duckdb.execute(f"SELECT COUNT(*) FROM read_parquet('{parquet_path_clean}')").fetchone()[0]
-    
+    row_count = duckdb.execute(
+        f"SELECT COUNT(*) FROM read_parquet('{parquet_path_clean}')"
+    ).fetchone()[0]
+
     counts_res = duckdb.execute(f"""
         SELECT 
             nutriscore_grade,
@@ -132,24 +152,36 @@ def execute(
     """).fetchall()
 
     split_distribution = {
-        grade: {"train": train_c, "test": test_c, "pct_test": round(test_c / (train_c + test_c), 4)}
+        grade: {
+            "train": train_c,
+            "test": test_c,
+            "pct_test": round(test_c / (train_c + test_c), 4),
+        }
         for grade, train_c, test_c in counts_res
     }
 
     # Analyse des colonnes
-    df_sample = duckdb.execute(f"SELECT * FROM read_parquet('{parquet_path_clean}') LIMIT 1").df()
+    df_sample = duckdb.execute(
+        f"SELECT * FROM read_parquet('{parquet_path_clean}') LIMIT 1"
+    ).df()
     columns_metadata = []
     for col in df_sample.columns:
-        missing_count = duckdb.execute(f"SELECT COUNT(*) FROM read_parquet('{parquet_path_clean}') WHERE \"{col}\" IS NULL").fetchone()[0]
+        missing_count = duckdb.execute(
+            f'SELECT COUNT(*) FROM read_parquet(\'{parquet_path_clean}\') WHERE "{col}" IS NULL'
+        ).fetchone()[0]
         missing_pct = round((missing_count / row_count) * 100, 2)
-        col_type = duckdb.execute(f"SELECT column_type FROM (DESCRIBE SELECT \"{col}\" FROM read_parquet('{parquet_path_clean}'))").fetchone()[0]
-        
-        columns_metadata.append({
-            "name": col,
-            "type": str(col_type),
-            "pct_missing": missing_pct,
-            "imputation_policy": STRATEGIE_PAR_DEFAUT.get(col, 'aucune')
-        })
+        col_type = duckdb.execute(
+            f'SELECT column_type FROM (DESCRIBE SELECT "{col}" FROM read_parquet(\'{parquet_path_clean}\'))'
+        ).fetchone()[0]
+
+        columns_metadata.append(
+            {
+                "name": col,
+                "type": str(col_type),
+                "pct_missing": missing_pct,
+                "imputation_policy": STRATEGIE_PAR_DEFAUT.get(col, "aucune"),
+            }
+        )
 
     sha256_val = compute_sha256(parquet_path)
 
@@ -157,60 +189,70 @@ def execute(
     schema_data = {
         "metadata": {
             "dataset_name": f"features_nutriscore_{today_str}",
-            "freeze_date": datetime.datetime.now().isoformat(),
+            "freeze_date": now_utc.isoformat(),
             "source": input_dir,
             "git_commit": get_git_commit(),
             "row_count": row_count,
             "sha256": sha256_val,
             "target": "nutriscore_grade",
-            "identifier": "code"
+            "identifier": "code",
         },
         "split_method": {
             "type": "Stratified Split par Hachage Déterministe",
             "random_seed": SEED,
             "test_ratio": TEST_RATIO,
             "justification": "Les grades a et b étant minoritaires, la stratification empêche le sous-échantillonnage critique dans le jeu de test. Le hachage garantit la stabilité produit par produit.",
-            "strict_rules_of_engagement": "1. FIT (entraînement, imputations, encodages) sur le groupe 'train' UNIQUEMENT. 2. La validation croisée (tuning hyperparamètres) s'effectue exclusivement à l'intérieur du bloc 'train'. 3. Le bloc 'test' ne doit être lu et prédit qu'UNE SEULE FOIS, tout à la fin, pour sortir les métriques finales."
+            "strict_rules_of_engagement": "1. FIT (entraînement, imputations, encodages) sur le groupe 'train' UNIQUEMENT. 2. La validation croisée (tuning hyperparamètres) s'effectue exclusivement à l'intérieur du bloc 'train'. 3. Le bloc 'test' ne doit être lu et prédit qu'UNE SEULE FOIS, tout à la fin, pour sortir les métriques finales.",
         },
         "applied_filters": [
             "nutriscore_grade IN (A,B,C,D,E)",
             "7 nutriments requis non nuls",
-            "Coherences: sucres <= glucides, sat <= lipides, energie > 0"
+            "Coherences: sucres <= glucides, sat <= lipides, energie > 0",
         ],
         "split_counts_by_grade": split_distribution,
-        "columns": columns_metadata
+        "columns": columns_metadata,
     }
 
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(schema_data, f, indent=4, ensure_ascii=False)
 
-    print(f"Succes. {row_count} lignes exportees dans {parquet_path}. SHA-256 : {sha256_val}")
+    print(
+        f"Succes. {row_count} lignes exportees dans {parquet_path}. SHA-256 : {sha256_val}"
+    )
     return parquet_path
 
-def test():
-    today_str = datetime.datetime.now().strftime("%Y%m%d")
+
+def test() -> None:
+    today_str = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
     json_path = f"data/exports/schema_nutriscore_{today_str}.json"
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         schema = json.load(f)
 
     print("=== ÉTAPE 1 : Vérification de la stratification par Grade ===")
     distributions = schema["split_counts_by_grade"]
     all_around_20 = True
-    
+
     for grade, stats in distributions.items():
         pct = stats["pct_test"] * 100
-        print(f"Grade {grade.upper()} : {stats['train']} train | {stats['test']} test -> part de test : {pct:.2f}%")
+        print(
+            f"Grade {grade.upper()} : {stats['train']} train | {stats['test']} test -> part de test : {pct:.2f}%"
+        )
         # Tolérance infime liée aux arrondis de division entière sur de faibles effectifs
         if not (19.0 <= pct <= 21.0):
             all_around_20 = False
-            
+
     if all_around_20:
-        print("-> [OK] Stratification validée : chaque grade possède ~20% de données en test.")
+        print(
+            "-> [OK] Stratification validée : chaque grade possède ~20% de données en test."
+        )
     else:
         print("-> [ÉCHEC] Écart de stratification détecté sur un ou plusieurs grades.")
 
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Export des features et split stratifie fige.")
+    parser = argparse.ArgumentParser(
+        description="Export des features et split stratifie fige."
+    )
     parser.add_argument("--input-dir", type=str, default="./data/parquet/produits")
     parser.add_argument("--output-dir", type=str, default="./data/exports")
     parser.add_argument("--force", action="store_true")

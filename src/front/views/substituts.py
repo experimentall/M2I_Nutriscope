@@ -6,6 +6,7 @@ check_auth()
 
 afficher_titre_substituts(variante="fleches_saines")
 
+
 def badge_rang_svg(rang: int) -> str:
     couleurs_rang = {
         1: "#038141",
@@ -21,6 +22,7 @@ def badge_rang_svg(rang: int) -> str:
     </svg>
     """.strip()
 
+
 with st.form("form_substituts"):
     code = st.text_input(
         "Code-barres du produit (EAN)",
@@ -29,7 +31,9 @@ with st.form("form_substituts"):
     )
     _, col_btn = st.columns([3, 1])
     with col_btn:
-        submitted = st.form_submit_button("Trouver des alternatives", type="primary", width="stretch")
+        submitted = st.form_submit_button(
+            "Trouver des alternatives", type="primary", width="stretch"
+        )
 
 if submitted:
     if not code.strip():
@@ -37,16 +41,20 @@ if submitted:
     else:
         with st.spinner("Recherche d'alternatives dans le même rayon..."):
             data, error = get_substituts(code.strip())
-        
+
         if error:
             st.error(error)
         elif data is not None:
             if len(data) == 0:
                 st.info("Aucune alternative plus saine trouvée dans ce rayon.")
             else:
-                label_alt = "1 alternative trouvée :" if len(data) == 1 else f"{len(data)} alternatives trouvées :"
+                label_alt = (
+                    "1 alternative trouvée :"
+                    if len(data) == 1
+                    else f"{len(data)} alternatives trouvées :"
+                )
                 st.success(label_alt)
-                
+
                 # Affichage complet de chaque substitut (fiche + badge + valeurs nutritionnelles)
                 for index, item in enumerate(data, start=1):
                     nom_produit = item.get("nom", "Nom inconnu")
@@ -64,4 +72,6 @@ if submitted:
                     afficher_fiche_detaillee(item_sans_titre)
                     st.divider()
 else:
-    st.caption("Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche.")
+    st.caption(
+        "Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche."
+    )

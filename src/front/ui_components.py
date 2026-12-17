@@ -1,7 +1,9 @@
-import streamlit as st
 import json
 import re
+
+import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
+
 
 def creer_favicon_nutriscore() -> Image.Image:
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -13,6 +15,7 @@ def creer_favicon_nutriscore() -> Image.Image:
         x0 = 3 + i * (largeur + espace)
         draw.rounded_rectangle([x0, 10, x0 + largeur, 54], radius=3, fill=couleur)
     return img
+
 
 NUTRISCORE_FAVICON = creer_favicon_nutriscore()
 
@@ -82,14 +85,21 @@ def creer_banniere_logo_sidebar(dark_mode: bool = False) -> Image.Image:
         draw.rounded_rectangle([x0, 8, x0 + w_box, 8 + h_box], radius=10, fill=couleur)
         bbox = draw.textbbox((0, 0), lettre, font=font_badge)
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        draw.text((x0 + (w_box - tw) // 2, 8 + (h_box - th) // 2 - 2), lettre, fill="white", font=font_badge)
+        draw.text(
+            (x0 + (w_box - tw) // 2, 8 + (h_box - th) // 2 - 2),
+            lettre,
+            fill="white",
+            font=font_badge,
+        )
 
     # Dessin du nom "NutriScope" adapté au thème (clair ou sombre)
     titre = "NutriScope"
     couleur_titre = "#F8FAFC" if dark_mode else "#1E293B"
     bbox_t = draw.textbbox((0, 0), titre, font=font_titre)
     tw_t = bbox_t[2] - bbox_t[0]
-    draw.text(((largeur_img - tw_t) // 2, 62), titre, fill=couleur_titre, font=font_titre)
+    draw.text(
+        ((largeur_img - tw_t) // 2, 62), titre, fill=couleur_titre, font=font_titre
+    )
 
     return img
 
@@ -259,7 +269,9 @@ LOGOS_NUTRISCORE_PAGE = {
 
 def afficher_titre_nutriscore(variante: str = "jauge_score"):
     """Affiche l'en-tête de la page Nutri-Score avec un logo SVG dédié."""
-    svg = LOGOS_NUTRISCORE_PAGE.get(variante, LOGOS_NUTRISCORE_PAGE["jauge_score"]).strip()
+    svg = LOGOS_NUTRISCORE_PAGE.get(
+        variante, LOGOS_NUTRISCORE_PAGE["jauge_score"]
+    ).strip()
     st.markdown(
         f"""
         <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px;">
@@ -316,7 +328,9 @@ LOGOS_SUBSTITUTS_PAGE = {
 
 def afficher_titre_substituts(variante: str = "echange_grade"):
     """Affiche l'en-tête de la page Substituts avec un logo SVG dédié."""
-    svg = LOGOS_SUBSTITUTS_PAGE.get(variante, LOGOS_SUBSTITUTS_PAGE["echange_grade"]).strip()
+    svg = LOGOS_SUBSTITUTS_PAGE.get(
+        variante, LOGOS_SUBSTITUTS_PAGE["echange_grade"]
+    ).strip()
     st.markdown(
         f"""
         <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px;">
@@ -370,7 +384,9 @@ LOGOS_ASSISTANT_PAGE = {
 
 def afficher_titre_assistant(variante: str = "robot_nutri"):
     """Affiche l'en-tête de la page Assistant avec un logo SVG dédié."""
-    svg = LOGOS_ASSISTANT_PAGE.get(variante, LOGOS_ASSISTANT_PAGE["robot_nutri"]).strip()
+    svg = LOGOS_ASSISTANT_PAGE.get(
+        variante, LOGOS_ASSISTANT_PAGE["robot_nutri"]
+    ).strip()
     st.markdown(
         f"""
         <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 10px;">
@@ -453,14 +469,16 @@ def afficher_titre_scanner():
 
 
 # Composant centralisé affichant la carte complète d'un produit + son tableau nutritionnel pour 100 g
-def afficher_fiche_detaillee(item: dict, prefixe_titre: str = "", tableau_deplie: bool = True):
+def afficher_fiche_detaillee(
+    item: dict, prefixe_titre: str = "", tableau_deplie: bool = True
+):
     """Affiche de façon uniforme la fiche complète d'un produit et ses valeurs nutritionnelles."""
     nom_produit = item.get("nom", "Nom inconnu")
     titre_affiche = f"{prefixe_titre}{nom_produit}" if prefixe_titre else nom_produit
     st.subheader(titre_affiche)
 
     with st.container(border=True):
-        nutriscore = item.get("nutriscore") or item.get("nutriscore")
+        nutriscore = item.get("nutriscore")
         st.markdown(badge_score_html(nutriscore), unsafe_allow_html=True)
 
         st.markdown(f"**Code-barres :** `{item.get('code')}`")
@@ -469,18 +487,25 @@ def afficher_fiche_detaillee(item: dict, prefixe_titre: str = "", tableau_deplie
 
         if "bio" in item and item["bio"] is not None:
             if item["bio"]:
-                st.markdown(f"**Bio :** Oui {picto_bio_html('feuille_verte')}", unsafe_allow_html=True)
+                st.markdown(
+                    f"**Bio :** Oui {picto_bio_html('feuille_verte')}",
+                    unsafe_allow_html=True,
+                )
             else:
                 st.markdown("**Bio :** Non")
 
-        est_incomplet = "Données incomplètes" if item.get("incomplet") else "Fiche complète"
+        est_incomplet = (
+            "Données incomplètes" if item.get("incomplet") else "Fiche complète"
+        )
         st.markdown(f"**Qualité des données :** {est_incomplet}")
 
     valeurs = item.get("valeurs_100g", {})
     if not valeurs:
         st.info("Aucune valeur nutritionnelle disponible pour ce produit.")
     else:
-        with st.expander("Valeurs nutritionnelles (pour 100 g)", expanded=tableau_deplie):
+        with st.expander(
+            "Valeurs nutritionnelles (pour 100 g)", expanded=tableau_deplie
+        ):
             libelles = [
                 ("kcal", "Énergie", "kcal"),
                 ("lipides", "Matières grasses (Lipides)", "g"),
@@ -493,7 +518,9 @@ def afficher_fiche_detaillee(item: dict, prefixe_titre: str = "", tableau_deplie
             lignes_tableau = [
                 {
                     "Nutriment": nom_affiche,
-                    "Quantité (100 g)": f"{valeurs[cle]} {unite}" if valeurs.get(cle) is not None else "Non renseigné",
+                    "Quantité (100 g)": f"{valeurs[cle]} {unite}"
+                    if valeurs.get(cle) is not None
+                    else "Non renseigné",
                 }
                 for cle, nom_affiche, unite in libelles
             ]
@@ -514,9 +541,16 @@ NUTRIMENTS_MAP = {
     "proteines": "proteines",
 }
 _NOMS_NUTRIMENTS_REGEX = "|".join(re.escape(k) for k in NUTRIMENTS_MAP)
-MOTIF_NUTRIMENT = re.compile(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:", re.IGNORECASE)
-MOTIF_ENTETE_PRODUIT = re.compile(r"^(?:\d+\.\s*)?\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)(.*)$", re.IGNORECASE)
-MOTIF_ALTERNATIVE = re.compile(r"^(\d+\.)\s*\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)", re.IGNORECASE)
+MOTIF_NUTRIMENT = re.compile(
+    rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:", re.IGNORECASE
+)
+MOTIF_ENTETE_PRODUIT = re.compile(
+    r"^(?:\d+\.\s*)?\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)(.*)$",
+    re.IGNORECASE,
+)
+MOTIF_ALTERNATIVE = re.compile(
+    r"^(\d+\.)\s*\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)", re.IGNORECASE
+)
 
 
 def _extraire_depuis_outils(appels_outils: list[dict]) -> list[dict]:
@@ -545,9 +579,9 @@ def _extraire_depuis_texte(texte: str) -> list[dict]:
             if courant:
                 produits.append(courant)
             nom, code, reste = match_h.groups()
-            rayon = re.search(r"Rayon\s*:\s*([^—\n]+)", reste, re.I)
-            marque = re.search(r"Marque\s*:\s*([^—\n]+)", reste, re.I)
-            score = re.search(r"Nutri-Score\s*:\s*([A-E])", reste, re.I)
+            rayon = re.search(r"Rayon\s*:\s*([^—\n]+)", reste, re.IGNORECASE)
+            marque = re.search(r"Marque\s*:\s*([^—\n]+)", reste, re.IGNORECASE)
+            score = re.search(r"Nutri-Score\s*:\s*([A-E])", reste, re.IGNORECASE)
             courant = {
                 "code": code.strip(),
                 "nom": nom.strip(),
@@ -557,9 +591,15 @@ def _extraire_depuis_texte(texte: str) -> list[dict]:
                 "incomplet": False,
                 "valeurs_100g": {},
             }
-            if re.search(r"—\s*Bio\b", reste, re.I):
+            if re.search(r"—\s*Bio\b", reste, re.IGNORECASE):
                 courant["bio"] = True
-        elif courant and (match_n := re.match(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)", ligne, re.I)):
+        elif courant and (
+            match_n := re.match(
+                rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)",
+                ligne,
+                re.IGNORECASE,
+            )
+        ):
             cle = NUTRIMENTS_MAP[match_n.group(2).lower()]
             courant["valeurs_100g"][cle] = float(match_n.group(3).replace(",", "."))
     if courant:
@@ -589,7 +629,9 @@ def nettoyer_texte_reponse(texte: str, a_des_fiches: bool) -> str:
         elif match_alt := MOTIF_ALTERNATIVE.match(s):
             num, nom, code = match_alt.groups()
             lignes.append(f"**{num} {nom.strip()}** (code-barres : `{code}`)")
-        elif not ("code-barres" in s.lower() and "nutri-score" in s.lower()) and not MOTIF_NUTRIMENT.match(s):
+        elif not (
+            "code-barres" in s.lower() and "nutri-score" in s.lower()
+        ) and not MOTIF_NUTRIMENT.match(s):
             lignes.append(ligne)
 
     return "\n".join(lignes).strip()
@@ -603,8 +645,8 @@ def afficher_prediction_nutriscore(prediction: dict) -> None:
     note = str(prediction.get("nutriscore_predit", "?")).upper()
     confiance = float(prediction.get("confiance", 0)) * 100
     probas = prediction.get("probabilites") or {}
-    valeurs_approx = prediction.get("valeurs_approximees") or []
-    
+    # valeurs_approx = prediction.get("valeurs_approximees") or []
+
     # Extraction de la couleur et de la description depuis votre dictionnaire existant
     couleur, description = COULEURS_NUTRISCORE.get(note, ("#6c757d", "Estimation IA"))
 
@@ -636,7 +678,11 @@ def afficher_prediction_nutriscore(prediction: dict) -> None:
     with col_detail:
         st.caption(f"**{description}** — Répartition des probabilités par classe :")
         for lettre in ["A", "B", "C", "D", "E"]:
-            proba = probas.get(lettre) if lettre in probas else probas.get(lettre.lower(), 0.0)
+            proba = (
+                probas.get(lettre)
+                if lettre in probas
+                else probas.get(lettre.lower(), 0.0)
+            )
             pourcentage = float(proba or 0.0) * 100
 
             c_lettre, c_barre, c_pct = st.columns([0.5, 4, 1])

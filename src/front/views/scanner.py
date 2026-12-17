@@ -3,10 +3,10 @@ from api_client import ask_assistant, check_auth, scan_etiquette
 from ui_components import (
     afficher_badge_nutriscore,
     afficher_fiche_detaillee,
+    afficher_prediction_nutriscore,
     afficher_titre_scanner,
     extraire_produits,
     nettoyer_texte_reponse,
-    afficher_prediction_nutriscore,
 )
 
 check_auth()
@@ -42,7 +42,9 @@ if fichier_image is not None:
         lancer_scan = st.button("Analyser l'étiquette", type="primary", width="stretch")
 
     if lancer_scan:
-        with st.spinner("Analyse de l'image et extraction des données nutritionnelles..."):
+        with st.spinner(
+            "Analyse de l'image et extraction des données nutritionnelles..."
+        ):
             scan_data, error = scan_etiquette(fichier_image)
 
         if error:
@@ -57,12 +59,16 @@ if fichier_image is not None:
 
             # --- CAS 1 : Produit trouvé directement dans le catalogue via code-barres ---
             if fiche_catalogue:
-                st.success(f"Produit identifié dans le catalogue (code **{nom_ou_code}**) :")
+                st.success(
+                    f"Produit identifié dans le catalogue (code **{nom_ou_code}**) :"
+                )
                 afficher_fiche_detaillee(fiche_catalogue)
 
             # --- CAS 2 : Code-barres inconnu ou Nom détecté -> Appel à /api/v1/assistant ---
             elif nom_ou_code:
-                type_id = "Code-barres" if scan_data.get("est_code_barres") else "Produit"
+                type_id = (
+                    "Code-barres" if scan_data.get("est_code_barres") else "Produit"
+                )
                 st.success(f"{type_id} détecté sur l'image : **{nom_ou_code}**")
                 question = f"Donne-moi le Nutri-Score et les valeurs nutritionnelles de '{nom_ou_code}'"
 
@@ -74,7 +80,9 @@ if fichier_image is not None:
                 elif assist_data and "reponse" in assist_data:
                     bloc_assistant = assist_data["reponse"]
                     produits = extraire_produits(bloc_assistant)
-                    texte_propre = nettoyer_texte_reponse(bloc_assistant.get("reponse", ""), bool(produits))
+                    texte_propre = nettoyer_texte_reponse(
+                        bloc_assistant.get("reponse", ""), bool(produits)
+                    )
 
                     if texte_propre:
                         st.markdown("### Réponse de l'assistant")
@@ -91,7 +99,9 @@ if fichier_image is not None:
                 afficher_badge_nutriscore(prediction.get("nutriscore_predit"))
 
                 if not fiche_catalogue and not nom_ou_code and nutriments_lus:
-                    with st.expander("Valeurs nutritionnelles extraites (pour 100 g)", expanded=True):
+                    with st.expander(
+                        "Valeurs nutritionnelles extraites (pour 100 g)", expanded=True
+                    ):
                         libelles = [
                             ("kcal", "Énergie", "kcal"),
                             ("lipides", "Matières grasses (Lipides)", "g"),
@@ -104,12 +114,13 @@ if fichier_image is not None:
                         lignes_tableau = [
                             {
                                 "Nutriment": nom_affiche,
-                                "Quantité (100 g)": f"{nutriments_lus[cle]} {unite}" if nutriments_lus.get(cle) is not None else "Non renseigné",
+                                "Quantité (100 g)": f"{nutriments_lus[cle]} {unite}"
+                                if nutriments_lus.get(cle) is not None
+                                else "Non renseigné",
                             }
                             for cle, nom_affiche, unite in libelles
                         ]
                         st.dataframe(lignes_tableau, width="stretch", hide_index=True)
-
 
             # --- CAS 4 : Rien d'exploitable ---
             if not fiche_catalogue and not nom_ou_code and not prediction:
@@ -117,7 +128,6 @@ if fichier_image is not None:
                     "Aucun code-barres, nom de produit ni tableau nutritionnel lisible sur cette photo. "
                     "Essayez avec une image plus nette, bien éclairée et cadrée face à l'étiquette."
                 )
-
 
             # Affichage des détails techniques des 2 appels (VLM + Assistant)
             mesures_vlm = scan_data.get("mesures")
@@ -127,8 +137,13 @@ if fichier_image is not None:
                         st.markdown("**1. Extraction Vision (VLM)**")
                         v1, v2, v3 = st.columns(3)
                         v1.metric("Modèle", mesures_vlm.get("modele", "N/A"))
-                        v2.metric("Latence VLM", f"{mesures_vlm.get('latence_s', 0):.2f} s")
-                        v3.metric("Tokens (In/Out)", f"{mesures_vlm.get('tokens_entree', 0)} / {mesures_vlm.get('tokens_sortie', 0)}")
+                        v2.metric(
+                            "Latence VLM", f"{mesures_vlm.get('latence_s', 0):.2f} s"
+                        )
+                        v3.metric(
+                            "Tokens (In/Out)",
+                            f"{mesures_vlm.get('tokens_entree', 0)} / {mesures_vlm.get('tokens_sortie', 0)}",
+                        )
 
                     if bloc_assistant:
                         if mesures_vlm:
@@ -136,8 +151,13 @@ if fichier_image is not None:
                         st.markdown("**2. Analyse Nutritionnelle (Assistant LLM)**")
                         a1, a2, a3 = st.columns(3)
                         a1.metric("Modèle", bloc_assistant.get("modele", "N/A"))
-                        a2.metric("Latence LLM", f"{bloc_assistant.get('latence_s', 0):.2f} s")
-                        a3.metric("Tokens (In/Out)", f"{bloc_assistant.get('tokens_entree', 0)} / {bloc_assistant.get('tokens_sortie', 0)}")
+                        a2.metric(
+                            "Latence LLM", f"{bloc_assistant.get('latence_s', 0):.2f} s"
+                        )
+                        a3.metric(
+                            "Tokens (In/Out)",
+                            f"{bloc_assistant.get('tokens_entree', 0)} / {bloc_assistant.get('tokens_sortie', 0)}",
+                        )
 
                     if prediction:
                         if mesures_vlm or bloc_assistant:

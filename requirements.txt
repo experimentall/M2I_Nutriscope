@@ -45,3 +45,4 @@ langsmith
 llama-index-core
 llama-index-llms-ollama
 langchain-openai
+ruff

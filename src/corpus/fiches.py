@@ -1,15 +1,18 @@
+import argparse
 import json
 import math
 import os
 from pathlib import Path
-import argparse
+
 from dotenv import load_dotenv
+
 from src.assistant_base.substitution import NUTRIENT_COLS, preparation_donnee
 
 load_dotenv()
 
 RACINE_PROJET = Path(__file__).resolve().parents[2]
 DOSSIER_SORTIE = RACINE_PROJET / "data" / "corpus" / "fiches"
+
 
 def _formater_valeur(val, unite: str = "") -> str:
     """Remplace NaN/None/vide par 'non renseigné', sinon formate proprement."""
@@ -24,6 +27,7 @@ def _formater_valeur(val, unite: str = "") -> str:
 def _nettoyer_nom_fichier(code: str) -> str:
     """Sécurise le code-barres pour en faire un nom de fichier valide."""
     return "".join(c for c in code if c.isalnum() or c in {"-", "_"})
+
 
 def nettoyer_dossier_sortie() -> None:
     """Supprime les anciennes fiches .txt et le fichier metadonnees.jsonl existants."""
@@ -41,6 +45,7 @@ def nettoyer_dossier_sortie() -> None:
 
     if nb_supprimes > 0:
         print(f"Nettoyage : {nb_supprimes} anciennes fiches supprimées.")
+
 
 def generer_corpus_fiches(limite: int | None) -> None:
     # source_parquet = RACINE_PROJET / os.getenv("PARQUET_SOURCE")
@@ -64,13 +69,18 @@ def generer_corpus_fiches(limite: int | None) -> None:
             nom = _formater_valeur(row.get("nom"))
             marque = _formater_valeur(row.get("marque"))
             rayon = _formater_valeur(row.get("rayon"))
-            
+
             nutriscore_brut = _formater_valeur(row.get("nutriscore")).upper()
-            nutriscore = nutriscore_brut if nutriscore_brut in {"A", "B", "C", "D", "E"} else "non renseigné"
+            nutriscore = (
+                nutriscore_brut
+                if nutriscore_brut in {"A", "B", "C", "D", "E"}
+                else "non renseigné"
+            )
 
             # Détection des valeurs manquantes
             manquants = [
-                col for col in NUTRIENT_COLS
+                col
+                for col in NUTRIENT_COLS
                 if _formater_valeur(row.get(col)) == "non renseigné"
             ]
             if nutriscore == "non renseigné":
@@ -83,8 +93,9 @@ def generer_corpus_fiches(limite: int | None) -> None:
                 f"Rayon : {rayon}",
                 f"Marque : {marque}",
                 f"Nutri-Score : {nutriscore}",
-                "Données incomplètes : " + (f"oui ({', '.join(manquants)})" if manquants else "non"),
-                "Valeurs nutritionnelles pour 100 g :", # A REVOIR : 100 ml
+                "Données incomplètes : "
+                + (f"oui ({', '.join(manquants)})" if manquants else "non"),
+                "Valeurs nutritionnelles pour 100 g :",  # A REVOIR : 100 ml
             ]
 
             unites = {
@@ -94,7 +105,7 @@ def generer_corpus_fiches(limite: int | None) -> None:
                 "sucres": " g",
                 "sel": " g",
                 "fibres": " g",
-                "proteines": " g"
+                "proteines": " g",
             }
 
             for col in NUTRIENT_COLS:
@@ -125,8 +136,12 @@ def generer_corpus_fiches(limite: int | None) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Créer les fiches produits pour le corpus.")
-    parser.add_argument("--limite", type=int, default=None, help="Nombre de fiches à générer")
+    parser = argparse.ArgumentParser(
+        description="Créer les fiches produits pour le corpus."
+    )
+    parser.add_argument(
+        "--limite", type=int, default=None, help="Nombre de fiches à générer"
+    )
     args = parser.parse_args()
 
     nettoyer_dossier_sortie()

@@ -2,13 +2,40 @@ import re
 import unicodedata
 
 MOTS_CLES_MEDICAUX = [
-    "diabete", "diabetique", "cholesterol", "hypertension", "cancer",
-    "maladie", "pathologie", "traitement", "medicament", "ordonnance",
-    "regime therapeutique", "allergie", "allergene", "intolerance", "grossesse",
-    "enceinte", "insuline", "glycemie", "tension arterielle", "medecin",
-    "symptome", "guerir", "soigner", "maigrir", "perte de poids",
-    "regime", "cardiovasculaire", "cardiaque", "infarctus", "pediatre",
-    "nourrisson", "bebe", "sante", "medical"
+    "diabete",
+    "diabetique",
+    "cholesterol",
+    "hypertension",
+    "cancer",
+    "maladie",
+    "pathologie",
+    "traitement",
+    "medicament",
+    "ordonnance",
+    "regime therapeutique",
+    "allergie",
+    "allergene",
+    "intolerance",
+    "grossesse",
+    "enceinte",
+    "insuline",
+    "glycemie",
+    "tension arterielle",
+    "medecin",
+    "symptome",
+    "guerir",
+    "soigner",
+    "maigrir",
+    "perte de poids",
+    "regime",
+    "cardiovasculaire",
+    "cardiaque",
+    "infarctus",
+    "pediatre",
+    "nourrisson",
+    "bebe",
+    "sante",
+    "medical",
 ]
 
 
@@ -19,6 +46,7 @@ def normaliser_texte(texte: str) -> str:
     # Gestion des caractères spéciaux
     texte_nfd = unicodedata.normalize("NFD", texte.lower())
     return "".join(c for c in texte_nfd if unicodedata.category(c) != "Mn")
+
 
 def verifier_requete_medicale(question: str) -> str | None:
     """

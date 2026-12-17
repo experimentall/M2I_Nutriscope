@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
 
 class HealthResponse(BaseModel):
     status: str = Field(
@@ -10,6 +11,7 @@ class HealthResponse(BaseModel):
 
 
 router = APIRouter()
+
 
 @router.get(
     "",

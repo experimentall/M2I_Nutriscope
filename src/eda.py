@@ -1,4 +1,5 @@
 import os
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -22,20 +23,22 @@ def resume_univarie(s: pd.Series) -> pd.Series:
         return pd.Series(dtype=float)
 
     q1, med, q3 = x.quantile([0.25, 0.5, 0.75])
-    return pd.Series({
-        "n": len(x),
-        "manquants": s.isna().sum(),
-        "moyenne": x.mean(),
-        "mediane": med,
-        "ecart_type": x.std(),
-        "IQR": q3 - q1,
-        "MAD": stats.median_abs_deviation(x),
-        "CV": x.std() / x.mean() if x.mean() != 0 else np.nan,
-        "asymetrie": x.skew(),
-        "aplatissement": x.kurt(),
-        "min": x.min(),
-        "max": x.max(),
-    })
+    return pd.Series(
+        {
+            "n": len(x),
+            "manquants": s.isna().sum(),
+            "moyenne": x.mean(),
+            "mediane": med,
+            "ecart_type": x.std(),
+            "IQR": q3 - q1,
+            "MAD": stats.median_abs_deviation(x),
+            "CV": x.std() / x.mean() if x.mean() != 0 else np.nan,
+            "asymetrie": x.skew(),
+            "aplatissement": x.kurt(),
+            "min": x.min(),
+            "max": x.max(),
+        }
+    )
 
 
 def profil_par_rayon(df: pd.DataFrame, colonnes: list, min_n: int = 30):
@@ -70,7 +73,9 @@ def cramers_v(contingency_table: pd.DataFrame) -> float:
     return float(np.sqrt(chi2 / (n * (k - 1))))
 
 
-def completude_par_groupe(df: pd.DataFrame, groupe: str, colonnes: list, min_n: int = 20) -> pd.DataFrame:
+def completude_par_groupe(
+    df: pd.DataFrame, groupe: str, colonnes: list, min_n: int = 20
+) -> pd.DataFrame:
     """Calcule les taux de remplissage (%) par groupe (rayon ou marque)."""
     counts = df[groupe].value_counts()
     groupes_valides = counts[counts >= min_n].index
@@ -103,8 +108,12 @@ def incoherences_metier(df: pd.DataFrame) -> pd.DataFrame:
     """Detecte les anomalies nutritionnelles et retourne un DataFrame de booleens."""
     inc_df = pd.DataFrame(index=df.index)
 
-    inc_df["sucres_gt_glucides"] = (df["sugars_100g"] > df["carbohydrates_100g"]).fillna(False)
-    inc_df["satures_gt_lipides"] = (df["saturated-fat_100g"] > df["fat_100g"]).fillna(False)
+    inc_df["sucres_gt_glucides"] = (
+        df["sugars_100g"] > df["carbohydrates_100g"]
+    ).fillna(False)
+    inc_df["satures_gt_lipides"] = (df["saturated-fat_100g"] > df["fat_100g"]).fillna(
+        False
+    )
 
     ecart_sel_sodium = (df["salt_100g"] - 2.5 * df["sodium_100g"]).abs()
     inc_df["sel_incoherent_sodium"] = (
@@ -128,12 +137,16 @@ def incoherences_metier(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     somme_macros = df[["fat_100g", "carbohydrates_100g", "proteins_100g"]].sum(axis=1)
-    inc_df["energie_nulle_macros_presentes"] = (df["energy-kcal_100g"] == 0) & (somme_macros > 1.0)
+    inc_df["energie_nulle_macros_presentes"] = (df["energy-kcal_100g"] == 0) & (
+        somme_macros > 1.0
+    )
 
     return inc_df
 
 
-def correlations_nutriscore(df: pd.DataFrame, colonnes: list, cible: str, min_n: int = 30) -> pd.DataFrame:
+def correlations_nutriscore(
+    df: pd.DataFrame, colonnes: list, cible: str, min_n: int = 30
+) -> pd.DataFrame:
     """Calcule les correlations de Pearson et Spearman avec la cible."""
     lignes = []
     for col in colonnes:
@@ -142,19 +155,27 @@ def correlations_nutriscore(df: pd.DataFrame, colonnes: list, cible: str, min_n:
 
         if n_paires >= min_n:
             r_pearson = paire_valide[col].corr(paire_valide[cible], method="pearson")
-            rho_spearman = paire_valide[col].corr(paire_valide[cible], method="spearman")
-            lignes.append({
-                "variable": col,
-                "n": n_paires,
-                "pearson": r_pearson,
-                "spearman": rho_spearman,
-                "abs_spearman": abs(rho_spearman),
-            })
+            rho_spearman = paire_valide[col].corr(
+                paire_valide[cible], method="spearman"
+            )
+            lignes.append(
+                {
+                    "variable": col,
+                    "n": n_paires,
+                    "pearson": r_pearson,
+                    "spearman": rho_spearman,
+                    "abs_spearman": abs(rho_spearman),
+                }
+            )
 
     if not lignes:
         return pd.DataFrame()
 
-    res_df = pd.DataFrame(lignes).set_index("variable").sort_values(by="abs_spearman", ascending=False)
+    res_df = (
+        pd.DataFrame(lignes)
+        .set_index("variable")
+        .sort_values(by="abs_spearman", ascending=False)
+    )
     return res_df.drop(columns=["abs_spearman"])
 
 
@@ -166,11 +187,13 @@ def paires_redondantes(matrice: pd.DataFrame, seuil: float = 0.8) -> pd.DataFram
         for j in range(i + 1, len(colonnes)):
             valeur = matrice.iloc[i, j]
             if abs(valeur) >= seuil:
-                lignes.append({
-                    "Var1": colonnes[i],
-                    "Var2": colonnes[j],
-                    "Correlation": valeur,
-                })
+                lignes.append(
+                    {
+                        "Var1": colonnes[i],
+                        "Var2": colonnes[j],
+                        "Correlation": valeur,
+                    }
+                )
     return pd.DataFrame(lignes)
 
 
@@ -182,14 +205,20 @@ def correlations_par_rayon(df: pd.DataFrame, colonne: str, cible: str) -> pd.Dat
         n_paires = len(paire_valide)
 
         if n_paires >= 30:
-            r_pearson = paire_valide[colonne].corr(paire_valide[cible], method="pearson")
-            rho_spearman = paire_valide[colonne].corr(paire_valide[cible], method="spearman")
-            lignes.append({
-                "rayon": rayon,
-                "n": n_paires,
-                "pearson": r_pearson,
-                "spearman": rho_spearman,
-            })
+            r_pearson = paire_valide[colonne].corr(
+                paire_valide[cible], method="pearson"
+            )
+            rho_spearman = paire_valide[colonne].corr(
+                paire_valide[cible], method="spearman"
+            )
+            lignes.append(
+                {
+                    "rayon": rayon,
+                    "n": n_paires,
+                    "pearson": r_pearson,
+                    "spearman": rho_spearman,
+                }
+            )
 
     return pd.DataFrame(lignes).set_index("rayon")
 
@@ -237,18 +266,22 @@ def extremes_restants(
                 idx_extremes = z[z.abs() > seuil].index
 
             for idx in idx_extremes:
-                records.append({
-                    "code": df.loc[idx, "code"],
-                    "product_name": df.loc[idx, "product_name"],
-                    "rayon": rayon,
-                    "variable": col,
-                    "valeur": df.loc[idx, col],
-                    "zscore": z.loc[idx],
-                    "abs_zscore": abs(z.loc[idx]),
-                })
+                records.append(
+                    {
+                        "code": df.loc[idx, "code"],
+                        "product_name": df.loc[idx, "product_name"],
+                        "rayon": rayon,
+                        "variable": col,
+                        "valeur": df.loc[idx, col],
+                        "zscore": z.loc[idx],
+                        "abs_zscore": abs(z.loc[idx]),
+                    }
+                )
 
     if not records:
-        return pd.DataFrame(columns=["code", "product_name", "rayon", "variable", "valeur", "zscore"])
+        return pd.DataFrame(
+            columns=["code", "product_name", "rayon", "variable", "valeur", "zscore"]
+        )
 
     res_df = pd.DataFrame(records).sort_values(by="abs_zscore", ascending=False)
     return res_df.drop(columns=["abs_zscore"])
@@ -280,7 +313,11 @@ def comparer_deux_groupes(a: pd.Series, b: pd.Series) -> dict:
 
     if n_a + n_b > 2 and (var_a > 0 or var_b > 0):
         pooled_std = np.sqrt(((n_a - 1) * var_a + (n_b - 1) * var_b) / (n_a + n_b - 2))
-        cohen_d = float((np.mean(b_clean) - np.mean(a_clean)) / pooled_std) if pooled_std != 0 else 0.0
+        cohen_d = (
+            float((np.mean(b_clean) - np.mean(a_clean)) / pooled_std)
+            if pooled_std != 0
+            else 0.0
+        )
     else:
         cohen_d = 0.0
 

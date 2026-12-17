@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+
 from src.api.schemas.assistant import AssistantRequest, AssistantResponse
 from src.assistant_langchain.assistant import Assistant
 

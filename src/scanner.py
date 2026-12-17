@@ -1,22 +1,26 @@
-import re
 import base64
-import time
 import json
 import os
-from pathlib import Path
+import re
+import time
 from io import BytesIO
-from PIL import Image
-from openai import OpenAI
+from pathlib import Path
+
 from dotenv import load_dotenv
+from openai import OpenAI
+from PIL import Image
 
 load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent
 
-TAILLE_MAX_IMAGE = (640, 640)    # Réduit la taille pour limiter les vision tokens et la VRAM
-QUALITE_JPEG = 85                # Bon compromis entre poids Base64 et lisibilité des chiffres
-MAX_TOKENS_IDENTIFICATION = 1500 # Évite toute troncature due aux tokens de réflexion 
-KEEP_ALIVE_VLM = 0 # "5m"        # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
+TAILLE_MAX_IMAGE = (
+    640,
+    640,
+)  # Réduit la taille pour limiter les vision tokens et la VRAM
+QUALITE_JPEG = 85  # Bon compromis entre poids Base64 et lisibilité des chiffres
+MAX_TOKENS_IDENTIFICATION = 1500  # Évite toute troncature due aux tokens de réflexion
+KEEP_ALIVE_VLM = 0  # "5m"        # Durée de maintien du modèle en VRAM/RAM (0 = déchargement immédiat)
 
 CLES_NUTRIMENTS = [
     "kj",
@@ -91,6 +95,7 @@ def nettoyer_code_barres(code: str | None) -> str | None:
     code_propre = re.sub(r"\D", "", str(code))
     return code_propre or None
 
+
 def prepare_image(image: str | Path | BytesIO) -> str:
     """Charge, redimensionne et encode l'image en Base64 JPEG."""
 
@@ -117,8 +122,11 @@ def prepare_image(image: str | Path | BytesIO) -> str:
 
     return image_b64
 
+
 # VLM (Vision-Language Model)
-def _appeler_vlm(image: str | Path | BytesIO, prompt: str, max_tokens: int | None = None) -> tuple[str, float, int, int]:
+def _appeler_vlm(
+    image: str | Path | BytesIO, prompt: str, max_tokens: int | None = None
+) -> tuple[str, float, int, int]:
     """Envoie l'image et le prompt au modèle vision et retourne le texte brut + les métriques."""
     # Encodage de l'image
     image_b64 = prepare_image(image)
@@ -155,12 +163,15 @@ def _appeler_vlm(image: str | Path | BytesIO, prompt: str, max_tokens: int | Non
 
     # suppression d'éventuelles balises ```json ... ```
     contenu_brut = (reponse.choices[0].message.content or "").strip()
-    contenu_nettoye = re.sub(r"^```(?:json)?\s*|\s*```$", "", contenu_brut, flags=re.IGNORECASE).strip()
+    contenu_nettoye = re.sub(
+        r"^```(?:json)?\s*|\s*```$", "", contenu_brut, flags=re.IGNORECASE
+    ).strip()
 
     tokens_entree = reponse.usage.prompt_tokens if reponse.usage else 0
     tokens_sortie = reponse.usage.completion_tokens if reponse.usage else 0
 
     return contenu_nettoye, latence_s, tokens_entree, tokens_sortie
+
 
 def scanner_etiquette(image: str | Path | BytesIO) -> dict:
     """Extrait les informations nutritionnelles et l'identifiant produit via VLM."""
@@ -183,7 +194,7 @@ def scanner_etiquette(image: str | Path | BytesIO) -> dict:
     produit = donnees_lues.get("produit") or {"nom": None, "code": None}
     produit["code"] = nettoyer_code_barres(produit.get("code"))
 
-    statut = 'illisible'
+    statut = "illisible"
     nutriments = donnees_lues.get("nutriments") or {}
 
     if produit["code"]:

@@ -1,7 +1,8 @@
-from datetime import datetime
-from pathlib import Path
 import statistics
 import time
+from datetime import datetime
+from pathlib import Path
+
 import httpx
 
 BASE_URL = "http://127.0.0.1:8000/api/v1"
@@ -48,9 +49,13 @@ def sauvegarder_markdown(resultats: list[dict], fichier_sortie: Path) -> None:
 
     for r in resultats:
         if r["moy_ms"] > 1000:
-            diag = "Critique (inférence LLM — streaming SSE / file asynchrone recommandé)"
+            diag = (
+                "Critique (inférence LLM — streaming SSE / file asynchrone recommandé)"
+            )
         elif r["moy_ms"] > 100:
-            diag = "À optimiser (pré-calculer `scales` et `enregistrements` au démarrage)"
+            diag = (
+                "À optimiser (pré-calculer `scales` et `enregistrements` au démarrage)"
+            )
         else:
             diag = "Rapide"
 
@@ -67,14 +72,32 @@ if __name__ == "__main__":
     with httpx.Client(base_url=BASE_URL, timeout=60.0) as client:
         mesures = []
         mesures.append(mesurer(client, "GET", "/health", n=10))
-        mesures.append(mesurer(client, "POST", "/auth/login", n=5, data={"username": "admin", "password": "secret"}))
+        mesures.append(
+            mesurer(
+                client,
+                "POST",
+                "/auth/login",
+                n=5,
+                data={"username": "admin", "password": "secret"},
+            )
+        )
 
-        token = client.post("/auth/login", data={"username": "admin", "password": "secret"}).json()["access_token"]
+        token = client.post(
+            "/auth/login", data={"username": "admin", "password": "secret"}
+        ).json()["access_token"]
         client.headers.update({"Authorization": f"Bearer {token}"})
 
         mesures.append(mesurer(client, "GET", f"/produits/{CODE_TEST}", n=10))
         mesures.append(mesurer(client, "GET", f"/produits/{CODE_TEST}/score", n=10))
         mesures.append(mesurer(client, "GET", f"/produits/{CODE_TEST}/substituts", n=5))
-        mesures.append(mesurer(client, "POST", "/assistant", n=3, json={"question": f"Quel est le Nutri-Score de {CODE_TEST} ?"}))
+        mesures.append(
+            mesurer(
+                client,
+                "POST",
+                "/assistant",
+                n=3,
+                json={"question": f"Quel est le Nutri-Score de {CODE_TEST} ?"},
+            )
+        )
 
     sauvegarder_markdown(mesures, DOSSIER_DOC / "benchmark_latence.md")

@@ -14,7 +14,9 @@ with st.form("form_score"):
     )
     _, col_btn = st.columns([3, 1])
     with col_btn:
-        submitted = st.form_submit_button("Voir le score", type="primary", width="stretch")
+        submitted = st.form_submit_button(
+            "Voir le score", type="primary", width="stretch"
+        )
 
 if submitted:
     if not code.strip():
@@ -22,7 +24,7 @@ if submitted:
     else:
         with st.spinner("Récupération du Nutri-Score..."):
             data, error = get_score(code.strip())
-        
+
         if error:
             st.error(error)
         elif data:
@@ -38,4 +40,6 @@ if submitted:
                 est_bio = "Oui 🌱" if data.get("bio") else "Non"
                 st.markdown(f"**Bio :** {est_bio}")
 else:
-    st.caption("Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche.")
+    st.caption(
+        "Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche."
+    )
