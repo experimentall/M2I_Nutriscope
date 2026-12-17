@@ -18,13 +18,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+import requests
+from pypdf.errors import PdfReadError
+
 # Une ligne par source, recopiée de docs/ia/corpus.md. Le statut décide de ce qui entre dans le corpus.
 SOURCES: list[dict[str, Any]] = [
     {
         "id": "viepub-ns",
         "titre": "Le Nutri-Score en cinq questions",
         "editeur": "Vie publique (DILA)",
-        "url": "https://www.vie-publique.fr/questions-reponses/286134-le-nutri-score-en-cinq-questions",
+        "url": "https://vie-publique.fr",
         "licence": "Licence Ouverte 2.0 — citer Vie publique et la date, ne pas modifier le contenu",
         "statut": "autorise",
     },
@@ -32,7 +35,7 @@ SOURCES: list[dict[str, Any]] = [
         "id": "santefr-ns",
         "titre": "Ce qu'il faut savoir sur le nouveau Nutri-Score",
         "editeur": "Santé.fr",
-        "url": "https://www.sante.fr/ce-quil-faut-savoir-sur-le-nouveau-nutri-score",
+        "url": "https://sante.fr",
         "licence": "conditions de réutilisation à lire dans les CGU de Santé.fr",
         "statut": "a_verifier",
     },
@@ -40,7 +43,7 @@ SOURCES: list[dict[str, Any]] = [
         "id": "spf-ns",
         "titre": "Nutri-Score",
         "editeur": "Santé publique France",
-        "url": "https://www.santepubliquefrance.fr/determinants-de-sante/nutrition-et-activite-physique/articles/nutri-score",
+        "url": "https://santepubliquefrance.fr",
         "licence": "mentions légales de santepubliquefrance.fr à lire",
         "statut": "a_verifier",
     },
@@ -48,7 +51,7 @@ SOURCES: list[dict[str, Any]] = [
         "id": "pnns-adultes",
         "titre": "Recommandations relatives à l'alimentation, à l'activité physique et à la sédentarité pour les adultes",
         "editeur": "Santé publique France",
-        "url": "https://www.santepubliquefrance.fr/sites/default/files/rdd/document/42466_spf00000619.pdf",
+        "url": "https://santepubliquefrance.fr",
         "licence": "mentions légales de santepubliquefrance.fr à lire",
         "statut": "a_verifier",
     },
@@ -56,7 +59,7 @@ SOURCES: list[dict[str, Any]] = [
         "id": "hcsp-2017",
         "titre": "Avis relatif à la révision des repères alimentaires pour les adultes",
         "editeur": "Haut Conseil de la santé publique",
-        "url": "https://www.hcsp.fr/",
+        "url": "https://hcsp.fr",
         "licence": "« diffusé dans sa totalité, sans ajout ni modification »",
         "statut": "exclu",  # interdit le découpage : lien seulement, jamais dans le corpus
     },
@@ -94,8 +97,6 @@ def extraire_texte(octets: bytes, type_contenu: str) -> str:
 
 
 def telecharger(source: dict[str, Any], dossier: Path = DOSSIER) -> dict[str, Any]:
-    import requests
-
     cache_html = Path("data/corpus/html_cache") / f"{source['id']}.html"
     if cache_html.exists():
         octets = cache_html.read_bytes()
@@ -159,7 +160,12 @@ def main() -> None:
                 print(
                     f"ok   {source['id']:<14} {ligne['caracteres_texte']:>7} caractères"
                 )
-            except Exception as e:  # une source en panne ne bloque pas les autres
+            except (
+                requests.RequestException,
+                PdfReadError,
+                ValueError,
+                OSError,
+            ) as e:  # une source en panne ne bloque pas les autres
                 print(f"ÉCHEC {source['id']:<13} {type(e).__name__}: {e}")
     for source in SOURCES:
         if source["statut"] == "exclu":

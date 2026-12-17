@@ -478,7 +478,7 @@ def afficher_fiche_detaillee(
     st.subheader(titre_affiche)
 
     with st.container(border=True):
-        nutriscore = item.get("nutriscore") or item.get("nutriscore")
+        nutriscore = item.get("nutriscore")
         st.markdown(badge_score_html(nutriscore), unsafe_allow_html=True)
 
         st.markdown(f"**Code-barres :** `{item.get('code')}`")
@@ -645,7 +645,7 @@ def afficher_prediction_nutriscore(prediction: dict) -> None:
     note = str(prediction.get("nutriscore_predit", "?")).upper()
     confiance = float(prediction.get("confiance", 0)) * 100
     probas = prediction.get("probabilites") or {}
-    valeurs_approx = prediction.get("valeurs_approximees") or []
+    # valeurs_approx = prediction.get("valeurs_approximees") or []
 
     # Extraction de la couleur et de la description depuis votre dictionnaire existant
     couleur, description = COULEURS_NUTRISCORE.get(note, ("#6c757d", "Estimation IA"))

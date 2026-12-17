@@ -35,6 +35,10 @@ else:
 
 
 def predire_rayon_produit(image_path: str):
+    """
+    Analyse une photo de produit, applique les prétraitements natifs de MobileNetV2,
+    et renvoie le rayon ainsi que l'indice de confiance. Retourne 'Je ne sais pas' sous le seuil.
+    """
     if not os.path.exists(image_path):
         return {
             "rayon": "Erreur",
@@ -42,10 +46,6 @@ def predire_rayon_produit(image_path: str):
             "statut": f"Fichier introuvable : {image_path}",
         }
 
-    """
-    Analyse une photo de produit, applique les prétraitements natifs de MobileNetV2,
-    et renvoie le rayon ainsi que l'indice de confiance. Retoune 'Je ne sais pas' sous le seuil.
-    """
     try:
         # Prétraitement binaire identique au pipeline tf.data du projet
         img_raw = tf.io.read_file(image_path)
@@ -85,7 +85,7 @@ def predire_rayon_produit(image_path: str):
             "confiance": 0.0,
             "statut": f"Fichier introuvable : {image_path}",
         }
-    except Exception as e:
+    except (tf.errors.OpError, ValueError, OSError) as e:
         return {
             "rayon": "Erreur",
             "confiance": 0.0,

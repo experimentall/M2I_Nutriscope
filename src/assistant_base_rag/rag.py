@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import chromadb
+from chromadb.errors import ChromaError
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -25,7 +26,7 @@ _CLIENT_EMBED = OpenAI(
 try:
     _CLIENT_CHROMA = chromadb.PersistentClient(path=str(DOSSIER_CHROMA))
     _COLLECTION_CHROMA = _CLIENT_CHROMA.get_collection("fiche")
-except Exception as e:
+except (ChromaError, ValueError, OSError) as e:
     print(f"[AVERTISSEMENT] Impossible de charger ChromaDB ({DOSSIER_CHROMA}) : {e}")
     _COLLECTION_CHROMA = None
 

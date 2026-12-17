@@ -6,6 +6,7 @@ from src.api.core.dependencies import get_assistant
 from src.api.core.errors import ErrorResponse
 from src.api.schemas.assistant import AssistantRequest, AssistantResponse
 from src.api.services import assistant as assistant_service
+from src.assistant_langchain.assistant import Assistant
 
 router = APIRouter()
 
@@ -78,6 +79,6 @@ EXEMPLES = {
 )
 def post_assistant(
     payload: Annotated[AssistantRequest, Body(openapi_examples=EXEMPLES)],
-    assistant=Depends(get_assistant),
+    assistant: Annotated[Assistant, Depends(get_assistant)],
 ):
     return assistant_service.generate_assistant_reply(payload, assistant)

@@ -66,7 +66,10 @@ REPONSES_COMMUNES = {
     description="Retourne les informations générales d'un produit (nom, marque, rayon) à partir de son code-barres.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
+def get_produit(
+    code: CodeProduitPath,
+    df: Annotated[pd.DataFrame, Depends(get_df)],
+):
     return produit.get_produit_by_code(code, df)
 
 
@@ -77,7 +80,10 @@ def get_produit(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
     description="Retourne la note Nutri-Score (A à E, ou null si non renseignée) d'un produit identifié par son code-barres.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit_score(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df)):
+def get_produit_score(
+    code: CodeProduitPath,
+    df: Annotated[pd.DataFrame, Depends(get_df)],
+):
     return produit.get_score_by_code(code, df)
 
 
@@ -89,7 +95,8 @@ def get_produit_score(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df))
     responses=REPONSES_COMMUNES,
 )
 def get_produit_substituts(
-    code: CodeProduitPath, outils: CatalogueOutils = Depends(get_outils)
+    code: CodeProduitPath,
+    outils: Annotated[CatalogueOutils, Depends(get_outils)],
 ):
     return produit.get_substituts_by_code(code, outils)
 
@@ -110,10 +117,11 @@ def get_produit_substituts(
     },
 )
 async def post_produit_scanner(
-    file: UploadFile = File(
-        ..., description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"
-    ),
-    df: pd.DataFrame = Depends(get_df),
+    file: Annotated[
+        UploadFile,
+        File(description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"),
+    ],
+    df: Annotated[pd.DataFrame, Depends(get_df)],
 ):
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(

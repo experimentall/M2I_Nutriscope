@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -29,5 +31,5 @@ router = APIRouter()
         },
     },
 )
-def login(form_data: OAuth2PasswordRequestForm = Depends()):
+def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
     return auth.authenticate_user(form_data.username, form_data.password)

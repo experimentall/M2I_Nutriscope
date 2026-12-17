@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
-
 import argparse
 import datetime
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -16,19 +15,23 @@ SEED = 42
 TEST_RATIO = 0.20
 
 
-def get_git_commit():
+def get_git_commit() -> str:
     """Récupère le hash du commit Git actuel."""
+    git_executable = shutil.which("git")
+    if not git_executable:
+        return "unknown"
+
     try:
         return (
-            subprocess.check_output(["git", "rev-parse", "HEAD"])
+            subprocess.check_output([git_executable, "rev-parse", "HEAD"])
             .decode("ascii")
             .strip()
         )
-    except Exception:
+    except (subprocess.SubprocessError, OSError):
         return "unknown"
 
 
-def compute_sha256(filepath):
+def compute_sha256(filepath: str) -> str:
     """Calcule l'empreinte SHA-256 d'un fichier."""
     sha256_hash = hashlib.sha256()
     with open(filepath, "rb") as f:
@@ -42,7 +45,8 @@ def execute(
     output_dir: str = "./data/exports",
     force: bool = False,
 ) -> str:
-    today_str = datetime.datetime.now().strftime("%Y%m%d")
+    now_utc = datetime.datetime.now(datetime.UTC)
+    today_str = now_utc.strftime("%Y%m%d")
 
     parquet_filename = f"features_nutriscore_{today_str}.parquet"
     json_filename = f"schema_nutriscore_{today_str}.json"
@@ -163,11 +167,11 @@ def execute(
     columns_metadata = []
     for col in df_sample.columns:
         missing_count = duckdb.execute(
-            f"SELECT COUNT(*) FROM read_parquet('{parquet_path_clean}') WHERE \"{col}\" IS NULL"
+            f'SELECT COUNT(*) FROM read_parquet(\'{parquet_path_clean}\') WHERE "{col}" IS NULL'
         ).fetchone()[0]
         missing_pct = round((missing_count / row_count) * 100, 2)
         col_type = duckdb.execute(
-            f"SELECT column_type FROM (DESCRIBE SELECT \"{col}\" FROM read_parquet('{parquet_path_clean}'))"
+            f'SELECT column_type FROM (DESCRIBE SELECT "{col}" FROM read_parquet(\'{parquet_path_clean}\'))'
         ).fetchone()[0]
 
         columns_metadata.append(
@@ -185,7 +189,7 @@ def execute(
     schema_data = {
         "metadata": {
             "dataset_name": f"features_nutriscore_{today_str}",
-            "freeze_date": datetime.datetime.now().isoformat(),
+            "freeze_date": now_utc.isoformat(),
             "source": input_dir,
             "git_commit": get_git_commit(),
             "row_count": row_count,
@@ -218,10 +222,10 @@ def execute(
     return parquet_path
 
 
-def test():
-    today_str = datetime.datetime.now().strftime("%Y%m%d")
+def test() -> None:
+    today_str = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
     json_path = f"data/exports/schema_nutriscore_{today_str}.json"
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         schema = json.load(f)
 
     print("=== ÉTAPE 1 : Vérification de la stratification par Grade ===")

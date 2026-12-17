@@ -33,10 +33,7 @@ chunk_iterator_csv = pd.read_csv(
     usecols=USECOLS,
 )
 
-full_data_csv = []
-
-for chunk in chunk_iterator_csv:
-    full_data_csv.append(chunk)
+full_data_csv = list(chunk_iterator_csv)
 
 df_full_csv = pd.concat(full_data_csv, ignore_index=True)
 

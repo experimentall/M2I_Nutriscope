@@ -6,6 +6,7 @@ import duckdb
 import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 
 load_dotenv()
 
@@ -67,7 +68,7 @@ def execute_queries(con_type: str = TYPE_PGSQL) -> None:
 
     try:
         # Lecture et découpage du fichier SQL
-        with open(sql_file, "r", encoding="utf-8") as f:
+        with open(sql_file, encoding="utf-8") as f:
             sql_text = f.read()
 
         os.makedirs("docs/data", exist_ok=True)
@@ -86,12 +87,12 @@ def execute_queries(con_type: str = TYPE_PGSQL) -> None:
                 try:
                     if con_type == "parquet":
                         df = con.execute(sql).df()
-                    if con_type == "pgsql":
+                    elif con_type == "pgsql":
                         result = con.execute(text(sql))
                         df = pd.DataFrame(result.fetchall(), columns=result.keys())
 
                     md.write(to_markdown_table(df))
-                except Exception as e:
+                except (duckdb.Error, SQLAlchemyError) as e:
                     md.write(f"*Erreur lors de l'exécution du contrôle {name} : {e!s}*")
                 md.write("\n\n")
 

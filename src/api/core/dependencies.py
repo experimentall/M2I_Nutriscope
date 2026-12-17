@@ -1,3 +1,5 @@
+from typing import Annotated
+
 import pandas as pd
 from fastapi import Depends, Request
 
@@ -13,5 +15,5 @@ def get_df(request: Request) -> pd.DataFrame:
     return request.app.state.df
 
 
-def get_assistant(outils: CatalogueOutils = Depends(get_outils)) -> Assistant:
+def get_assistant(outils: Annotated[CatalogueOutils, Depends(get_outils)]) -> Assistant:
     return Assistant(catalogue_outils=outils)

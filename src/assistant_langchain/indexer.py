@@ -1,9 +1,11 @@
+import contextlib
 import json
 import os
 from pathlib import Path
 
 import chromadb
 from chromadb import Collection
+from chromadb.errors import NotFoundError
 from dotenv import load_dotenv
 from llama_index.core import Document, Settings, StorageContext, VectorStoreIndex
 from llama_index.core.node_parser import SentenceSplitter
@@ -26,7 +28,7 @@ MODELE_EMBED = os.getenv("LLM_EMBEDDINGS", "qwen/qwen3-embedding-8b")
 if PROVIDER == "openai":
     Settings.embed_model = OpenAIEmbedding(
         model_name=MODELE_EMBED,
-        api_base=os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
+        api_base=os.getenv("LLM_BASE_URL", "https://openrouter.ai"),
         api_key=os.getenv("LLM_API_KEY"),
         embed_batch_size=32,
     )
@@ -139,10 +141,8 @@ def obtenir_collection_chroma(reinitialiser: bool = False) -> Collection:
     client_chroma = chromadb.PersistentClient(path=str(DOSSIER_CHROMA))
 
     if reinitialiser:
-        try:
+        with contextlib.suppress(NotFoundError, ValueError):
             client_chroma.delete_collection(name=COLLECTION_NAME)
-        except Exception:
-            pass
 
     return client_chroma.get_or_create_collection(
         name=COLLECTION_NAME,
