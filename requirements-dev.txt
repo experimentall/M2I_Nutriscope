@@ -37,3 +37,6 @@ langchain-openai
 langchain-community
 langchain-ollama
 chromadb
+llama-index-core
+llama-index-embeddings-huggingface
+llama-index-vector-stores-chroma
