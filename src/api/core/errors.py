@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 
 class ProduitNotFoundError(Exception):
@@ -16,9 +17,6 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "detail": f"Le produit avec le code '{exc.code}' est introuvable."
             },
         )
-
-
-from pydantic import BaseModel, Field
 
 
 class ErrorResponse(BaseModel):

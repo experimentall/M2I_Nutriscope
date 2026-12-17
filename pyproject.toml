@@ -1,2 +1,20 @@
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
+
+# Indique à Pytest où chercher les tests et comment importer 'src' sans erreur
+testpaths = ["tests"]
+pythonpath = ["."]
+
+# Déclare officiellement le marqueur @pytest.mark.modele pour éviter les warnings Pytest
+markers = [
+    "modele: tests de validation des performances et métriques du modèle ML (porte qualité)",
+]
+
+# Options exécutées par défaut à chaque lancement de pytest
+addopts = "-ra -q"
+
+[tool.ruff.lint]
+# Active les règles de base : erreurs (E), avertissements (W), Pyflakes (F), tri des imports (I)
+select = ["E", "W", "F", "I"]
+# Ignore la longueur de ligne (E501) et les imports après sys.path.insert (E402)
+ignore = ["E501", "E402"]

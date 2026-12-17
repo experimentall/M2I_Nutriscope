@@ -1,0 +1,45 @@
+# --- Outils de qualité et tests (CI) ---
+ruff==0.9.6
+pytest==8.3.4
+pytest-cov==6.0.0
+pytest-asyncio
+
+# --- API & Tests HTTP ---
+fastapi==0.165.1
+uvicorn[standard]
+pydantic==2.14.4
+pydantic_settings==2.16.4
+httpx==0.29.0
+requests==2.34.2
+python-dotenv==1.2.4
+PyJWT
+passlib
+
+# --- Data & Machine Learning ---
+numpy==2.5.5
+pandas==3.1.2
+pyarrow
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+lightgbm==4.7.0
+matplotlib
+seaborn
+tensorflow-cpu
+mlflow==3.18.0
+ipython
+
+# --- Assistants IA & RAG ---
+openai
+langchain
+langchain-core
+langchain-openai
+langchain-community
+langchain-ollama
+chromadb
+llama-index-core
+llama-index-vector-stores-chroma
+llama-index-embeddings-ollama
+llama-index-embeddings-openai
+llama-index-llms-openai
+llama-index-llms-ollama
