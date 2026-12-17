@@ -7,7 +7,7 @@ on:
   # 1. Déclenche le pipeline lorsqu'une Pull Request est ouverte ou mise à jour
   pull_request:
 
-  # 2. Déclenche le pipeline lors d'un push sur une branche OU sur un tag vX.Y.Z
+  # 2. Déclenche le pipeline lors d'un push sur main OU sur un tag vX.Y.Z
   push:
     branches:
       - 'main' # Uniquement sur main pour éviter les doublons avec les Pull Requests
@@ -46,7 +46,7 @@ jobs:
     continue-on-error: true
     steps:
       - name: Récupération de tout l'historique Git
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0 # Indispensable pour que Gitleaks scanne tous les commits passés
 
@@ -61,10 +61,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configuration de Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -82,20 +82,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configuration de Python et cache uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: '3.12'
-          enable-cache: true
-          cache-dependency-glob: 'requirements-dev.txt'
+          enable-cache: true # Active le cache des paquets téléchargés
+          cache-dependency-glob: 'requirements-dev.txt' # La clé du cache change si ce fichier est modifié
 
       - name: Installation ultra-rapide des dépendances (CI)
-        run: uv pip install --system -r requirements-dev.txt
+        run: |
+          uv venv
+          uv pip install -r requirements-dev.txt
 
       - name: Exécution de Pytest
         run: |
+          source .venv/bin/activate
           # -m "not modele" exclut les tests marqués @pytest.mark.modele
           # Génère un rapport JUnit (XML) et un rapport de couverture (Cobertura XML)
           pytest -m "not modele" --ignore=tests/test_classifieur.py \
@@ -135,20 +138,25 @@ jobs:
   #   runs-on: ubuntu-latest
   #   steps:
   #     - name: Récupération du code
-  #       uses: actions/checkout@v4
+  #       uses: actions/checkout@v6
+  #
   #     - name: Configuration de Python et cache uv
-  #       uses: astral-sh/setup-uv@v5
+  #       uses: astral-sh/setup-uv@v7
   #       with:
   #         python-version: '3.12'
   #         enable-cache: true
   #         cache-dependency-glob: 'requirements-dev.txt'
-
+  #
   #     - name: Installation ultra-rapide des dépendances (CI)
-  #       run: uv pip install --system -r requirements-dev.txt
-
+  #       run: |
+  #         uv venv
+  #         uv pip install -r requirements-dev.txt
+  #
   #     - name: Lancement du script d'entraînement Nutri-Score
-  #       run: python -m src.train_modele_nutriscore
-
+  #       run: |
+  #         source .venv/bin/activate
+  #         python -m src.train_modele_nutriscore
+  #
   #     - name: Sauvegarde de l'artefact models/
   #       # Stocke le dossier models/ sur les serveurs GitHub pour les jobs suivants
   #       uses: actions/upload-artifact@v4
@@ -165,27 +173,31 @@ jobs:
   #   needs: entrainer-modele
   #   steps:
   #     - name: Récupération du code
-  #       uses: actions/checkout@v4
-
+  #       uses: actions/checkout@v6
+  #
   #     - name: Configuration de Python et cache uv
-  #       uses: astral-sh/setup-uv@v5
+  #       uses: astral-sh/setup-uv@v7
   #       with:
   #         python-version: '3.12'
   #         enable-cache: true
   #         cache-dependency-glob: 'requirements-dev.txt'
-
+  #
   #     - name: Installation ultra-rapide des dépendances (CI)
-  #       run: uv pip install --system -r requirements-dev.txt
-
+  #       run: |
+  #         uv venv
+  #         uv pip install -r requirements-dev.txt
+  #
   #     - name: Téléchargement de l'artefact models/
   #       uses: actions/download-artifact@v4
   #       with:
   #         name: modele-entraine
   #         path: models/
-
+  #
   #     - name: Exécution des tests de validation du modèle
-  #       run: pytest -m modele --junitxml=rapport-porte.xml
-
+  #       run: |
+  #         source .venv/bin/activate
+  #         pytest -m modele --junitxml=rapport-porte.xml
+  #
   #     - name: Publication du rapport de porte qualité
   #       uses: dorny/test-reporter@v1
   #       if: always()
@@ -210,14 +222,14 @@ jobs:
   #     version: ${{ steps.vars.outputs.version }}
   #   steps:
   #     - name: Récupération du code
-  #       uses: actions/checkout@v4
-
+  #       uses: actions/checkout@v6
+  #
   #     - name: Téléchargement du modèle pour l'intégrer à l'image
   #       uses: actions/download-artifact@v4
   #       with:
   #         name: modele-entraine
   #         path: models/
-
+  #
   #     - name: Calcul du SHA court (7 caractères) et du numéro de version
   #       id: vars
   #       run: |
@@ -229,14 +241,14 @@ jobs:
   #         else
   #           echo "version=$SHORT_SHA" >> $GITHUB_OUTPUT
   #         fi
-
+  #
   #     - name: Connexion au registre Docker GitHub (ghcr.io)
   #       uses: docker/login-action@v3
   #       with:
   #         registry: ${{ env.REGISTRY }}
   #         username: ${{ github.actor }}
   #         password: ${{ secrets.GITHUB_TOKEN }}
-
+  #
   #     - name: Build et Push de l'image Docker
   #       uses: docker/build-push-action@v5
   #       with:
@@ -264,21 +276,23 @@ jobs:
   #         - 8000:8000
   #   steps:
   #     - name: Récupération du code
-  #       uses: actions/checkout@v4
-
+  #       uses: actions/checkout@v6
+  #
   #     - name: Configuration de Python et cache uv
-  #       uses: astral-sh/setup-uv@v5
+  #       uses: astral-sh/setup-uv@v7
   #       with:
   #         python-version: '3.12'
   #         enable-cache: true
   #         cache-dependency-glob: 'requirements-dev.txt'
-
+  #
   #     - name: Installation ultra-rapide des dépendances (CI)
-  #       run: uv pip install --system -r requirements-dev.txt
-
-
+  #       run: |
+  #         uv venv
+  #         uv pip install -r requirements-dev.txt
+  #
   #     - name: Exécution du script de test de fumée sur localhost:8000
   #       run: |
+  #         source .venv/bin/activate
   #         python scripts/test_fumee.py "http://localhost:8000" "${{ needs.construire-image.outputs.version }}"
 
   # ==========================================================================
@@ -296,7 +310,7 @@ jobs:
   #       with:
   #         name: modele-entraine
   #         path: models/
-
+  #
   #     - name: Création d'une GitHub Release avec le modèle et ses métriques
   #       uses: softprops/action-gh-release@v2
   #       with:
@@ -320,8 +334,8 @@ jobs:
   #     url: http://${{ secrets.DEPLOY_HOST }}:8001
   #   steps:
   #     - name: Récupération du code (pour le script deployer.sh)
-  #       uses: actions/checkout@v4
-
+  #       uses: actions/checkout@v6
+  #
   #     - name: Configuration SSH et déploiement sur le serveur Staging
   #       env:
   #         DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -349,8 +363,8 @@ jobs:
   #     url: http://${{ secrets.DEPLOY_HOST }}:8000
   #   steps:
   #     - name: Récupération du code
-  #       uses: actions/checkout@v4
-
+  #       uses: actions/checkout@v6
+  #
   #     - name: Configuration SSH et déploiement sur le serveur Production
   #       env:
   #         DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
