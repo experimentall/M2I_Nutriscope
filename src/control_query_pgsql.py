@@ -93,16 +93,16 @@ def execute() -> None:
 
     print("\n ---- DOUBLONS CODE RESTANTS ----")
     result = execute_query("""
-        SELECT 
-            code, 
+        SELECT
+            code,
             COUNT(*) AS nombre_de_doublons
-        FROM 
+        FROM
             product
-        GROUP BY 
+        GROUP BY
             code
-        HAVING 
+        HAVING
             COUNT(*) > 1
-        ORDER BY 
+        ORDER BY
             nombre_de_doublons DESC
     """).fetchall()
     if result:

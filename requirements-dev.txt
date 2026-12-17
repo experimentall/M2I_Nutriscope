@@ -1,0 +1,22 @@
+# --- Outils de qualité et tests (CI) ---
+ruff==0.9.6
+pytest==8.3.4
+pytest-cov==6.0.0
+
+# --- API & Tests HTTP ---
+fastapi==0.165.1
+uvicorn[standard]
+pydantic==2.14.4
+pydantic_settings==2.16.4
+httpx==0.29.0
+requests==2.34.2
+python-dotenv==1.2.4
+
+# --- Data & Machine Learning (Entraînement Nutri-Score) ---
+numpy==2.5.5
+pandas==3.1.2
+pyarrow
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+lightgbm==4.7.0

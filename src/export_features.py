@@ -73,7 +73,7 @@ def execute(
     # Requête DuckDB : Tri déterministe par Hash pour assurer la même affectation produit par produit
     query = f"""
         WITH filtered_data AS (
-            SELECT 
+            SELECT
                 code,
                 product_name,
                 rayon,
@@ -106,7 +106,7 @@ def execute(
                 ) AS row_num,
                 COUNT(*) OVER (PARTITION BY nutriscore_grade) AS group_count
             FROM read_parquet('{input_pattern}', hive_partitioning=True)
-            WHERE 
+            WHERE
                 nutriscore_grade IN ('A', 'B', 'C', 'D', 'E')
                 AND "energy-kcal_100g" IS NOT NULL
                 AND fat_100g IS NOT NULL
@@ -119,12 +119,12 @@ def execute(
                 AND "saturated-fat_100g" <= fat_100g
                 AND "energy-kcal_100g" > 0
         )
-        SELECT 
+        SELECT
             code, product_name, rayon, brands, labels_tags, categories_tags, "pnns_groups_1", "pnns_groups_2", completeness, "energy-kcal_100g", fat_100g, "saturated-fat_100g",
             carbohydrates_100g, sugars_100g, proteins_100g, salt_100g, fiber_100g, "fruits-vegetables-legumes_100g",
             additives_n, nova_group, ratio_sugar_carbs, ratio_sat_fat, ratio_energy_fat,
             nutriscore_score, nutriscore_grade,
-            CASE 
+            CASE
                 WHEN row_num <= (group_count * {TEST_RATIO}) THEN 'test'
                 ELSE 'train'
             END AS split
@@ -142,7 +142,7 @@ def execute(
     ).fetchone()[0]
 
     counts_res = duckdb.execute(f"""
-        SELECT 
+        SELECT
             nutriscore_grade,
             COUNT(CASE WHEN split = 'train' THEN 1 END) AS train_count,
             COUNT(CASE WHEN split = 'test' THEN 1 END) AS test_count
@@ -167,11 +167,11 @@ def execute(
     columns_metadata = []
     for col in df_sample.columns:
         missing_count = duckdb.execute(
-            f'SELECT COUNT(*) FROM read_parquet(\'{parquet_path_clean}\') WHERE "{col}" IS NULL'
+            f"SELECT COUNT(*) FROM read_parquet('{parquet_path_clean}') WHERE '{col}' IS NULL"
         ).fetchone()[0]
         missing_pct = round((missing_count / row_count) * 100, 2)
         col_type = duckdb.execute(
-            f'SELECT column_type FROM (DESCRIBE SELECT "{col}" FROM read_parquet(\'{parquet_path_clean}\'))'
+            f"SELECT column_type FROM (DESCRIBE SELECT '{col}' FROM read_parquet('{parquet_path_clean}'))"
         ).fetchone()[0]
 
         columns_metadata.append(

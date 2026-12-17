@@ -23,7 +23,7 @@ def execute() -> None:
     """
     duckdb.execute(f"""
         COPY (
-            SELECT *, 
+            SELECT *,
                 lower(regexp_replace(coalesce(pnns_groups_1, 'unknown'), '[^A-Za-z0-9]+', '-', 'g')) AS rayon
             FROM read_csv('{CSV_FILE_CLEAN}', nullstr=['', 'N/A'], header=True, types={{
                 'code': 'VARCHAR',

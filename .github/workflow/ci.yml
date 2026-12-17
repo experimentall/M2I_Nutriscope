@@ -1,0 +1,367 @@
+name: Pipeline CI/CD NutriScope
+
+# ----------------------------------------------------------------------------
+# DÉCLENCHEURS DU PIPELINE (Équivalent du bloc 'workflow' de GitLab)
+# ----------------------------------------------------------------------------
+on:
+  # 1. Déclenche le pipeline lorsqu'une Pull Request est ouverte ou mise à jour
+  pull_request:
+
+  # 2. Déclenche le pipeline lors d'un push sur une branche OU sur un tag vX.Y.Z
+  push:
+    branches:
+      - '**' # Toutes les branches (GitHub gère nativement la séparation avec pull_request)
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+' # Ex: v1.0.0, v2.1.3
+
+# Évite le gaspillage de ressources : annule automatiquement un pipeline en cours
+# si un nouveau commit est poussé sur la même branche ou Pull Request
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Droits accordés au jeton temporaire (GITHUB_TOKEN) généré pour ce pipeline
+permissions:
+  contents: write      # Requis pour créer des GitHub Releases (job publier-modele)
+  packages: write      # Requis pour publier l'image Docker sur ghcr.io
+  checks: write        # Requis pour afficher les résultats JUnit dans l'onglet Checks
+  pull-requests: write # Requis pour poster le résumé de couverture en commentaire de PR
+  security-events: write
+
+# Variables globales accessibles dans tous les jobs
+env:
+  REGISTRY: ghcr.io # Adresse du registre de conteneurs GitHub
+  IMAGE_NAME: ${{ github.repository }} # Nom complet du dépôt (ex: mon-compte/nutriscope)
+
+jobs:
+  # ==========================================================================
+  # 1. VERIFIER (Détection de secrets, Lint, Tests)
+  # ==========================================================================
+
+  # Détection de fuites de mots de passe ou clés API dans le code et l'historique Git
+  secret-detection:
+    name: Détection de secrets
+    runs-on: ubuntu-latest
+    # Permet au pipeline de continuer même si un secret est détecté (signalement non-bloquant)
+    continue-on-error: true
+    steps:
+      - name: Récupération de tout l'historique Git
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Indispensable pour que Gitleaks scanne tous les commits passés
+
+      - name: Analyse Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Vérification rapide du style et du formatage du code
+  lint:
+    name: Lint & Format (Ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Configuration de Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installation et exécution de Ruff seul (optimisé)
+        run: |
+          # N'installe que la version exacte de ruff définie dans requirements-dev.txt
+          # pour éviter d'installer pandas ou scikit-learn inutilement
+          pip install --quiet "$(grep '^ruff==' requirements-dev.txt)"
+          ruff check ./src
+          ruff format --check ./src
+
+  # Exécution des tests unitaires et API (sans les tests lents du modèle)
+  tests:
+    name: Tests Unitaires & API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Configuration de Python et cache pip
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip' # Active le cache des paquets téléchargés
+          cache-dependency-path: 'requirements-dev.txt' # La clé du cache change si ce fichier est modifié
+
+      - name: Installation des dépendances allégées (CI)
+        run: pip install --quiet -r requirements-dev.txt
+
+      - name: Exécution de Pytest (hors porte qualité)
+        run: |
+          # -m "not modele" exclut les tests marqués @pytest.mark.modele
+          # Génère un rapport JUnit (XML) et un rapport de couverture (Cobertura XML)
+          pytest -m "not modele" \
+            --junitxml=rapport-tests.xml \
+            --cov=src --cov-report=term --cov-report=xml:couverture.xml
+
+      - name: Publication du rapport JUnit dans les Checks
+        uses: dorny/test-reporter@v1
+        if: always() # S'exécute même si pytest échoue pour voir quel test a cassé
+        with:
+          name: Résultats Tests
+          path: rapport-tests.xml
+          reporter: java-junit
+
+      - name: Génération du tableau Markdown de couverture
+        uses: irongut/CodeCoverageSummary@v1.3.0
+        if: always()
+        with:
+          filename: couverture.xml
+          badge: true
+          format: markdown
+          output: both
+
+      - name: Publication de la couverture en commentaire de la PR
+        uses: marocchino/sticky-pull-request-comment@v2
+        # Ne commente que si le pipeline est déclenché par une Pull Request
+        if: github.event_name == 'pull_request' && always()
+        with:
+          path: code-coverage-results.md
+  # ==========================================================================
+  # 2. ENTRAINER & EVALUER (Démarre immédiatement en parallèle de VERIFIER)
+  # ==========================================================================
+
+  # Entraînement du modèle ML (n'a pas de 'needs:', donc démarre dès le début)
+  # entrainer-modele:
+  #   name: Entraîner le modèle
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Récupération du code
+  #       uses: actions/checkout@v4
+
+  #     - name: Configuration de Python et cache pip
+  #       uses: actions/setup-python@v5
+  #       with:
+  #         python-version: '3.12'
+  #         cache: 'pip'
+  #         cache-dependency-path: 'requirements-dev.txt'
+
+  #     - name: Installation des dépendances
+  #       run: pip install --quiet -r requirements-dev.txt
+
+  #     - name: Lancement du script d'entraînement Nutri-Score
+  #       run: python -m src.train_modele_nutriscore
+
+  #     - name: Sauvegarde de l'artefact models/
+  #       # Stocke le dossier models/ sur les serveurs GitHub pour les jobs suivants
+  #       uses: actions/upload-artifact@v4
+  #       with:
+  #         name: modele-entraine
+  #         path: models/
+  #         retention-days: 30
+
+  # Validation des métriques du modèle fraîchement entraîné
+  # porte-qualite:
+  #   name: Porte de qualité modèle
+  #   runs-on: ubuntu-latest
+  #   # Attend uniquement la fin de 'entrainer-modele' (ignore lint et tests)
+  #   needs: entrainer-modele
+  #   steps:
+  #     - name: Récupération du code
+  #       uses: actions/checkout@v4
+
+  #     - name: Configuration de Python et cache pip
+  #       uses: actions/setup-python@v5
+  #       with:
+  #         python-version: '3.12'
+  #         cache: 'pip'
+  #         cache-dependency-path: 'requirements-dev.txt'
+
+  #     - name: Installation des dépendances
+  #       run: pip install --quiet -r requirements-dev.txt
+
+  #     - name: Téléchargement de l'artefact models/
+  #       uses: actions/download-artifact@v4
+  #       with:
+  #         name: modele-entraine
+  #         path: models/
+
+  #     - name: Exécution des tests de validation du modèle
+  #       run: pytest -m modele --junitxml=rapport-porte.xml
+
+  #     - name: Publication du rapport de porte qualité
+  #       uses: dorny/test-reporter@v1
+  #       if: always()
+  #       with:
+  #         name: Porte de Qualité
+  #         path: rapport-porte.xml
+  #         reporter: java-junit
+  # ==========================================================================
+  # 3. CONSTRUIRE & VALIDER (Uniquement sur main ou tag vX.Y.Z)
+  # ==========================================================================
+
+  # construire-image:
+  #   name: Construire et publier l'image Docker
+  #   runs-on: ubuntu-latest
+  #   # Synchronisation : attend que toutes les étapes précédentes soient vertes
+  #   needs: [lint, tests, porte-qualite, entrainer-modele]
+  #   # Filtre : ne s'exécute pas sur les Pull Requests, uniquement sur main ou un tag
+  #   if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+  #   # Expose ces variables aux jobs suivants (test-fumee et déploiements)
+  #   outputs:
+  #     short_sha: ${{ steps.vars.outputs.short_sha }}
+  #     version: ${{ steps.vars.outputs.version }}
+  #   steps:
+  #     - name: Récupération du code
+  #       uses: actions/checkout@v4
+
+  #     - name: Téléchargement du modèle pour l'intégrer à l'image
+  #       uses: actions/download-artifact@v4
+  #       with:
+  #         name: modele-entraine
+  #         path: models/
+
+  #     - name: Calcul du SHA court (7 caractères) et du numéro de version
+  #       id: vars
+  #       run: |
+  #         SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+  #         echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+  #         # Si c'est un tag (ex: v1.0.0), la version est le nom du tag, sinon le SHA court
+  #         if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+  #           echo "version=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+  #         else
+  #           echo "version=$SHORT_SHA" >> $GITHUB_OUTPUT
+  #         fi
+
+  #     - name: Connexion au registre Docker GitHub (ghcr.io)
+  #       uses: docker/login-action@v3
+  #       with:
+  #         registry: ${{ env.REGISTRY }}
+  #         username: ${{ github.actor }}
+  #         password: ${{ secrets.GITHUB_TOKEN }}
+
+  #     - name: Build et Push de l'image Docker
+  #       uses: docker/build-push-action@v5
+  #       with:
+  #         context: .
+  #         push: true
+  #         # Passe la version en argument au Dockerfile
+  #         build-args: |
+  #           NUTRISCOPE_VERSION=${{ steps.vars.outputs.version }}
+  #         # Tague l'image avec le SHA court, et ajoute le tag de version si on est sur un tag
+  #         tags: |
+  #           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.short_sha }}
+  #           ${{ startsWith(github.ref, 'refs/tags/') && format('{0}/{1}:{2}', env.REGISTRY, env.IMAGE_NAME, github.ref_name) || '' }}
+
+  # Démarre le conteneur Docker tout juste créé pour vérifier que l'API répond bien
+  # test-fumee:
+  #   name: Test de fumée API
+  #   runs-on: ubuntu-latest
+  #   needs: construire-image
+  #   if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+  #   # Lance l'image en arrière-plan sur le port 8000 (équivalent de 'services:' GitLab)
+  #   services:
+  #     api:
+  #       image: ghcr.io/${{ github.repository }}:${{ needs.construire-image.outputs.short_sha }}
+  #       ports:
+  #         - 8000:8000
+  #   steps:
+  #     - name: Récupération du code
+  #       uses: actions/checkout@v4
+
+  #     - name: Configuration de Python et cache pip
+  #       uses: actions/setup-python@v5
+  #       with:
+  #         python-version: '3.12'
+  #         cache: 'pip'
+  #         cache-dependency-path: 'requirements-dev.txt'
+
+  #     - name: Installation des dépendances
+  #       run: pip install --quiet -r requirements-dev.txt
+
+  #     - name: Exécution du script de test de fumée sur localhost:8000
+  #       run: |
+  #         python scripts/test_fumee.py "http://localhost:8000" "${{ needs.construire-image.outputs.version }}"
+
+  # ==========================================================================
+  # 4. PUBLIER LE MODÈLE (Uniquement sur tag vX.Y.Z -> GitHub Release)
+  # ==========================================================================
+
+  # publier-modele:
+  #   name: Publier le modèle (Release)
+  #   runs-on: ubuntu-latest
+  #   needs: [entrainer-modele, test-fumee]
+  #   if: startsWith(github.ref, 'refs/tags/v')
+  #   steps:
+  #     - name: Téléchargement de l'artefact models/
+  #       uses: actions/download-artifact@v4
+  #       with:
+  #         name: modele-entraine
+  #         path: models/
+
+  #     - name: Création d'une GitHub Release avec le modèle et ses métriques
+  #       uses: softprops/action-gh-release@v2
+  #       with:
+  #         files: |
+  #           models/LightGBM_nutriscope.pkl
+  #           models/metriques.json
+
+  # ==========================================================================
+  # 5. DEPLOIEMENT SSH (Staging sur main / Production sur tag)
+  # ==========================================================================
+
+  # deployer-staging:
+  #   name: Déployer en Staging
+  #   runs-on: ubuntu-latest
+  #   needs: [test-fumee, construire-image]
+  #   # Ne se lance que sur la branche main ET si le secret DEPLOY_HOST est configuré
+  #   if: github.ref == 'refs/heads/main' && secrets.DEPLOY_HOST != ''
+  #   # Déclare l'environnement dans GitHub (empêche les déploiements concurrents)
+  #   environment:
+  #     name: staging
+  #     url: http://${{ secrets.DEPLOY_HOST }}:8001
+  #   steps:
+  #     - name: Récupération du code (pour le script deployer.sh)
+  #       uses: actions/checkout@v4
+
+  #     - name: Configuration SSH et déploiement sur le serveur Staging
+  #       env:
+  #         DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+  #         DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+  #         SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+  #         SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+  #         DEPLOY_DIR: /opt/nutriscope/staging
+  #         API_PORT: "8001"
+  #       run: |
+  #         # Prépare le dossier SSH et enregistre l'empreinte du serveur et la clé privée
+  #         mkdir -p ~/.ssh && chmod 700 ~/.ssh
+  #         echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  #         echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
+  #         # Exécute le script de déploiement avec l'image taguée au SHA court
+  #         sh scripts/deployer.sh "ghcr.io/${{ github.repository }}:${{ needs.construire-image.outputs.short_sha }}" "${{ needs.construire-image.outputs.short_sha }}"
+
+  # deployer-production:
+  #   name: Déployer en Production
+  #   runs-on: ubuntu-latest
+  #   needs: [test-fumee, publier-modele, construire-image]
+  #   # Ne se lance que sur un tag vX.Y.Z ET si le secret DEPLOY_HOST est configuré
+  #   if: startsWith(github.ref, 'refs/tags/v') && secrets.DEPLOY_HOST != ''
+  #   environment:
+  #     name: production
+  #     url: http://${{ secrets.DEPLOY_HOST }}:8000
+  #   steps:
+  #     - name: Récupération du code
+  #       uses: actions/checkout@v4
+
+  #     - name: Configuration SSH et déploiement sur le serveur Production
+  #       env:
+  #         DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+  #         DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+  #         SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+  #         SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+  #         DEPLOY_DIR: /opt/nutriscope/production
+  #         API_PORT: "8000"
+  #       run: |
+  #         mkdir -p ~/.ssh && chmod 700 ~/.ssh
+  #         echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  #         echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
+  #         # Exécute le script de déploiement avec l'image taguée à la version (ex: v1.0.0)
+  #         sh scripts/deployer.sh "ghcr.io/${{ github.repository }}:${{ github.ref_name }}" "${{ github.ref_name }}"

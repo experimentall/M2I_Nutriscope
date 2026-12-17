@@ -103,8 +103,21 @@ python -m pytest -q
 
 # Tester uniquement l'API
 python -m pytest -v tests/test_api.py
+
+# Lancer les tests unitaires et API rapides (exécutés dans le pipeline CI, voir pyproject.toml)
+python -m pytest -m "not modele" -q
+
+# Lancer uniquement la porte qualité du modèle ML (nécessite models/LightGBM_nutriscope.pkl)
+python -m pytest -m modele -v
 ```
 
+---
+
+## Test qualité du code
+
+```bash
+ruff check ./src
+```
 ---
 
 ## Commandes Complémentaires (Audit, RAG, Notebooks)

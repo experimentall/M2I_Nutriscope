@@ -656,39 +656,39 @@ def generer_rapport(
     Le fichier est recréé à chaque appel avec le contenu exact fourni.
     """
     chemin = Path(chemin)
+    date = datetime.now().strftime("%d/%m/%Y à %H:%M")
 
     lignes = [
-        """
----
-### Crédits
-Données issues de la base de données ouverte [Open Food Facts][https://openfoodfacts.org](https://openfoodfacts.org).  
-Ces données sont publiées sous la licence [Open Database License (ODbL)][https://opendatacommons.org](https://opendatacommons.org).  
-Données : © Open Food Facts contributors — ODbL.
-    """
+        "---",
+        "### Crédits",
+        "Données issues de la base de données ouverte [Open Food Facts](https://openfoodfacts.org).  ",
+        "Ces données sont publiées sous la licence [Open Database License (ODbL)](https://opendatacommons.org).  ",
+        "Données : © Open Food Facts contributors — ODbL.",
+        "",
+        f"**Généré le :** {date}",
+        "",
+        "### Volumetrie",
+        f"- **Avant:** {avant.shape[0]} lignes, {avant.shape[1]} colonnes",
+        f"- **Après:** {apres.shape[0]} lignes, {apres.shape[1]} colonnes",
+        "",
+        "### Compte rendu du nettoyage",
     ]
 
-    date = datetime.now().strftime("%d/%m/%Y à %H:%M")
-    lignes.append(f"**Généré le :** {date}")
-
-    lignes.append(f"""
-### Volumetrie
-- **Avant:** {avant.shape[0]} lignes, {avant.shape[1]} colonnes
-- **Après:** {apres.shape[0]} lignes, {apres.shape[1]} colonnes
-    """)
-
-    lignes.append("### Compte rendu du nettoyage")
     for cr in journal:
-        lignes.append(f"""
-**Règle:** {cr.regle}  
-**Avant:** {cr.lignes_avant} lignes  
-**Après:** {cr.lignes_apres} lignes  
-**Modifiée(s):** {cr.lignes_touchees} lignes(s)  
-**Détails:**  
-{"  \n".join(f"{k}: {v}" for k, v in cr.details.items())}
-        """)
+        details_str = "  \n".join(f"{k}: {v}" for k, v in cr.details.items())
+        lignes.extend(
+            [
+                "",
+                f"**Règle:** {cr.regle}  ",
+                f"**Avant:** {cr.lignes_avant} lignes  ",
+                f"**Après:** {cr.lignes_apres} lignes  ",
+                f"**Modifiée(s):** {cr.lignes_touchees} lignes(s)  ",
+                "**Détails:**  ",
+                details_str,
+            ]
+        )
 
-    texte_final = "\n".join(lignes)
-    chemin.write_text(texte_final, encoding="utf-8")
+    chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8")
 
 
 TOUTES_LES_REGLES = [dedupliquer_codes, borner_nutriments]  # typer_colonnes
