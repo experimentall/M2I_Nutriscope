@@ -22,9 +22,9 @@ load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent.parent
 TOP_K = 3
-SEUIL_SCORE_DOCS = 0.67    # Seuil strict pour les documents officiels rédigés
+SEUIL_SCORE_DOCS = 0.67  # Seuil strict pour les documents officiels rédigés
 SEUIL_SCORE_FICHES = 0.60  # Seuil plus souple pour les fiches produits structurées
-ECART_SCORE_MAX = 0.04     # Écart maximal autorisé par rapport au meilleur résultat
+ECART_SCORE_MAX = 0.04  # Écart maximal autorisé par rapport au meilleur résultat
 
 
 def _nettoyer_texte(valeur, defaut: str = "") -> str:
@@ -48,7 +48,11 @@ def formater_fiche(ligne: dict) -> dict:
 
     # Normalisation du Nutri-Score (A-E ou None si absent)
     nutriscore = ligne.get("nutriscore")
-    if nutriscore is None or (isinstance(nutriscore, float) and pd.isna(nutriscore)) or str(nutriscore).strip() == "":
+    if (
+        nutriscore is None
+        or (isinstance(nutriscore, float) and pd.isna(nutriscore))
+        or str(nutriscore).strip() == ""
+    ):
         nutriscore_propre = None
     else:
         nutriscore_propre = str(nutriscore).strip().upper()
@@ -73,7 +77,9 @@ class CatalogueOutils:
         parquet = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
 
         if not parquet:
-            raise ValueError("La variable d'environnement 'PARQUET_SOURCE' n'est pas définie.")
+            raise ValueError(
+                "La variable d'environnement 'PARQUET_SOURCE' n'est pas définie."
+            )
 
         source = CURRENT_PATH.parent / parquet
         if not source.exists():
@@ -83,7 +89,9 @@ class CatalogueOutils:
         print(f"Nombre de produits dans le catalogue : {len(self.df)}")
 
         # Uniformisation des codes-barres et normalisation des noms pour la recherche
-        self.df["code"] = self.df["code"].astype(str).str.strip().str.replace(" ", "", regex=False)
+        self.df["code"] = (
+            self.df["code"].astype(str).str.strip().str.replace(" ", "", regex=False)
+        )
         self.df["nom_norm"] = self.df["nom"].astype(str).apply(normaliser_texte)
 
         # # Précalcul des enregistrements et des écarts-types pour le moteur de substitution
@@ -106,7 +114,6 @@ class CatalogueOutils:
                 filters=[MetadataFilter(key="type", value="document_officiel")]
             ),
         )
-
 
     def obtenir_outils(self) -> list:
         """Instancie et retourne les outils LangChain liés au catalogue."""
@@ -139,10 +146,14 @@ class CatalogueOutils:
                 else:
                     # Recherche élargie par sous-chaîne
                     resultats = self.df[
-                        self.df["nom_norm"].str.contains(nom_clean, regex=False, na=False)
+                        self.df["nom_norm"].str.contains(
+                            nom_clean, regex=False, na=False
+                        )
                     ]
             else:
-                return {"erreur": "Les arguments 'nom' ou 'code' ne peuvent pas être vides."}
+                return {
+                    "erreur": "Les arguments 'nom' ou 'code' ne peuvent pas être vides."
+                }
 
             total = len(resultats)
             if total == 0:
@@ -190,14 +201,16 @@ class CatalogueOutils:
             )
 
             # Formatage identique à chercher_produit pour faciliter la lecture par le LLM
-            alternatives_formatees = [formater_fiche(alternative) for alternative in alternatives]
+            alternatives_formatees = [
+                formater_fiche(alternative) for alternative in alternatives
+            ]
 
             return {
                 "statut": "ok",
                 "code_initial": code_clean,
                 "alternatives_saines": alternatives_formatees,
             }
-        
+
         @tool(parse_docstring=True)
         def repondre_source(question: str) -> dict:
             """Cherche des informations dans les documents officiels (nutrition, Nutri-Score, PNNS) et dans les fiches produits du catalogue.
@@ -207,11 +220,13 @@ class CatalogueOutils:
             """
 
             docs_officiels = [
-                r for r in self.retriever_docs.retrieve(question)
+                r
+                for r in self.retriever_docs.retrieve(question)
                 if (r.score or 0.0) >= SEUIL_SCORE_DOCS
             ]
             fiches_produits = [
-                r for r in self.retriever_fiches.retrieve(question)
+                r
+                for r in self.retriever_fiches.retrieve(question)
                 if (r.score or 0.0) >= SEUIL_SCORE_FICHES
             ]
             docs = docs_officiels + fiches_produits
@@ -253,10 +268,12 @@ class CatalogueOutils:
                     url = meta.get("url", "")
                     licence = meta.get("licence", "")
 
-                passages.append({
-                    "source": nom_source,
-                    "contenu": r.node.get_content(),
-                })
+                passages.append(
+                    {
+                        "source": nom_source,
+                        "contenu": r.node.get_content(),
+                    }
+                )
 
                 cle = (nom_source, url)
                 if cle not in sources_vues:

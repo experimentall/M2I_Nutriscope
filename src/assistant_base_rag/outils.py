@@ -84,7 +84,11 @@ class CatalogueOutils:
 
     def executer_appel_brut(self, nom_outil: str, arguments_json: str) -> dict:
         """Valide strictement la demande du modèle avant d'exécuter quoi que ce soit."""
-        outils_autorises = {"chercher_produit", "suggest_substitutes", "repondre_source"}
+        outils_autorises = {
+            "chercher_produit",
+            "suggest_substitutes",
+            "repondre_source",
+        }
         if nom_outil not in outils_autorises:
             return {"erreur": f"Outil inconnu ou non autorisé : '{nom_outil}'."}
 
@@ -124,8 +128,14 @@ class CatalogueOutils:
             return {"erreur": "L'argument 'nom' doit être une chaîne de caractères."}
         if code is not None and not isinstance(code, str):
             return {"erreur": "L'argument 'code' doit être une chaîne de caractères."}
-        if isinstance(limite, bool) or not isinstance(limite, int) or not (1 <= limite <= 5):
-            return {"erreur": "L'argument 'limite' doit être un entier compris entre 1 et 5."}
+        if (
+            isinstance(limite, bool)
+            or not isinstance(limite, int)
+            or not (1 <= limite <= 5)
+        ):
+            return {
+                "erreur": "L'argument 'limite' doit être un entier compris entre 1 et 5."
+            }
 
         return self.chercher_produit(nom=nom, code=code, limite=limite)
 
@@ -139,9 +149,13 @@ class CatalogueOutils:
         k = args.get("k", 3)
 
         if code is None or not isinstance(code, str) or code.strip() == "":
-            return {"erreur": "Vous devez fournir un 'code' produit valide (chaîne non vide)."}
+            return {
+                "erreur": "Vous devez fournir un 'code' produit valide (chaîne non vide)."
+            }
         if isinstance(k, bool) or not isinstance(k, int) or not (1 <= k <= 5):
-            return {"erreur": "L'argument 'k' doit être un entier compris entre 1 et 5."}
+            return {
+                "erreur": "L'argument 'k' doit être un entier compris entre 1 et 5."
+            }
 
         return self.suggest_substitutes(code=code, k=k)
 
@@ -158,11 +172,25 @@ class CatalogueOutils:
         k_docs = args.get("k_docs", min(3, K_DOCS))
 
         if question is None or not isinstance(question, str) or question.strip() == "":
-            return {"erreur": "L'argument 'question' doit être une chaîne de caractères non vide."}
-        if isinstance(k_fiches, bool) or not isinstance(k_fiches, int) or not (0 <= k_fiches <= 10):
-            return {"erreur": "L'argument 'k_fiches' doit être un entier compris entre 0 et 10."}
-        if isinstance(k_docs, bool) or not isinstance(k_docs, int) or not (0 <= k_docs <= 10):
-            return {"erreur": "L'argument 'k_docs' doit être un entier compris entre 0 et 10."}
+            return {
+                "erreur": "L'argument 'question' doit être une chaîne de caractères non vide."
+            }
+        if (
+            isinstance(k_fiches, bool)
+            or not isinstance(k_fiches, int)
+            or not (0 <= k_fiches <= 10)
+        ):
+            return {
+                "erreur": "L'argument 'k_fiches' doit être un entier compris entre 0 et 10."
+            }
+        if (
+            isinstance(k_docs, bool)
+            or not isinstance(k_docs, int)
+            or not (0 <= k_docs <= 10)
+        ):
+            return {
+                "erreur": "L'argument 'k_docs' doit être un entier compris entre 0 et 10."
+            }
 
         return self.repondre_source(question=question, k_fiches=k_fiches, k_docs=k_docs)
 
@@ -182,7 +210,9 @@ class CatalogueOutils:
                 self.df["nom_norm"].str.contains(nom_clean, regex=False, na=False)
             ]
         else:
-            return {"erreur": "Les arguments 'nom' ou 'code' ne peuvent pas être vides."}
+            return {
+                "erreur": "Les arguments 'nom' ou 'code' ne peuvent pas être vides."
+            }
 
         total = len(resultats)
         if total == 0:
@@ -221,9 +251,7 @@ class CatalogueOutils:
             else:
                 nom_propre = "Produit sans nom"
 
-            nutriments = {
-                col: _nettoyer_nombre(alt.get(col)) for col in NUTRIENT_COLS
-            }
+            nutriments = {col: _nettoyer_nombre(alt.get(col)) for col in NUTRIENT_COLS}
 
             alternatives_formatees.append(
                 {
@@ -241,7 +269,9 @@ class CatalogueOutils:
             "alternatives_saines": alternatives_formatees,
         }
 
-    def repondre_source(self, question: str, k_fiches: int = 0, k_docs: int = 3) -> dict:
+    def repondre_source(
+        self, question: str, k_fiches: int = 0, k_docs: int = 3
+    ) -> dict:
         passages = rechercher_sources(
             question=question,
             k_fiches=k_fiches,

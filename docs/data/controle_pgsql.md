@@ -24,8 +24,8 @@
 
 | indicateur | valeur |
 | --- | --- |
-| couples_nom_marque_repetes | 21264 |
 | codes_en_double | 0 |
+| couples_nom_marque_repetes | 21264 |
 
 ## bornes_et_coherences
 

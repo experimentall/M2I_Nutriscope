@@ -11,7 +11,7 @@ from src.assistant_base_rag.outils import CatalogueOutils
 load_dotenv()
 
 TEMPERATURE = 0
-MAX_TOKENS = 1000 # environ 750 mots
+MAX_TOKENS = 1000  # environ 750 mots
 
 SCHEMA_OUTILS = [
     {
@@ -155,7 +155,7 @@ class AssistantNutriScope:
         self.effort = os.getenv("LLM_EFFORT", "none")
         self.client = OpenAI(base_url=self.base_url, api_key=self.api_key)
         self.historique = [{"role": "system", "content": PROMPT_SYSTEME}]
-    
+
     def reinitialiser(self):
         self.historique = [{"role": "system", "content": PROMPT_SYSTEME}]
 
@@ -241,7 +241,10 @@ class AssistantNutriScope:
                 # Ajout des sources (RAG)
                 if appel.function.name == "repondre_source" and "sources" in resultat:
                     sources_collectees.extend(resultat["sources"])
-                elif appel.function.name == "chercher_produit" and resultat.get("statut") == "ok":
+                elif (
+                    appel.function.name == "chercher_produit"
+                    and resultat.get("statut") == "ok"
+                ):
                     for prod in resultat.get("produits", []):
                         code = prod.get("code", "")
                         if code:
@@ -263,7 +266,7 @@ class AssistantNutriScope:
                             {k: v for k, v in s.items() if k not in ("id", "type")}
                             for s in resultat["sources"]
                         ],
-                    }      
+                    }
 
                 contenu_outil = json.dumps(resultat_llm, ensure_ascii=False)
                 if appel.function.name == "repondre_source":

@@ -9,10 +9,17 @@ NUTRIENT_COLS = ["kcal", "lipides", "satures", "sucres", "sel", "fibres", "prote
 NUTRIENT_IMP_COLS = [f"{col}_imp" for col in NUTRIENT_COLS]
 
 RENOMMAGE = {
-    "code": "code", "product_name": "nom", "brands": "marque", "nutriscore_grade": "nutriscore",
-    "energy-kcal_100g": "kcal", "fat_100g": "lipides",
-    "saturated-fat_100g": "satures", "sugars_100g": "sucres",
-    "salt_100g": "sel", "fiber_100g": "fibres", "proteins_100g": "proteines",
+    "code": "code",
+    "product_name": "nom",
+    "brands": "marque",
+    "nutriscore_grade": "nutriscore",
+    "energy-kcal_100g": "kcal",
+    "fat_100g": "lipides",
+    "saturated-fat_100g": "satures",
+    "sugars_100g": "sucres",
+    "salt_100g": "sel",
+    "fiber_100g": "fibres",
+    "proteins_100g": "proteines",
 }
 RAYONS_FR: dict[str, str] = {
     "sugary-snacks": "Snacks sucrés",
@@ -49,7 +56,10 @@ def preparation_donnee(source_parquet):
         catalogue["bio"] = catalogue["labels_tags"].apply(
             lambda v: bool(ETIQUETTES_BIO & set(en_liste(v)))
         )
-    if "sous_categorie" not in catalogue.columns and "categories_tags" in catalogue.columns:
+    if (
+        "sous_categorie" not in catalogue.columns
+        and "categories_tags" in catalogue.columns
+    ):
         catalogue["sous_categorie"] = catalogue["categories_tags"].apply(
             lambda v: (en_liste(v) or [None])[-1]
         )
@@ -63,14 +73,15 @@ def preparation_donnee(source_parquet):
         )
 
     # Normalisation du Nutri-Score (seules les lettres A-E sont conservées)
-    catalogue["nutriscore"] = catalogue["nutriscore"].astype(str).str.strip().str.upper()
+    catalogue["nutriscore"] = (
+        catalogue["nutriscore"].astype(str).str.strip().str.upper()
+    )
     catalogue.loc[~catalogue["nutriscore"].isin(list("ABCDE")), "nutriscore"] = np.nan
     catalogue["bio"] = catalogue["bio"].fillna(False).astype(bool)
 
     # Marquage des fiches incomplètes AVANT imputation pour l'affichage utilisateur
     catalogue["incomplet"] = (
-        catalogue[NUTRIENT_COLS].isna().any(axis=1)
-        | catalogue["nutriscore"].isna()
+        catalogue[NUTRIENT_COLS].isna().any(axis=1) | catalogue["nutriscore"].isna()
     )
 
     # Création des colonnes *_imp (médiane par sous-catégorie, puis globale) pour le calcul de distance
@@ -78,7 +89,9 @@ def preparation_donnee(source_parquet):
         col_imp = f"{col}_imp"
         mediane_sous_cat = catalogue.groupby("sous_categorie")[col].transform("median")
         mediane_globale = catalogue[col].median()
-        catalogue[col_imp] = catalogue[col].fillna(mediane_sous_cat).fillna(mediane_globale)
+        catalogue[col_imp] = (
+            catalogue[col].fillna(mediane_sous_cat).fillna(mediane_globale)
+        )
 
     # Suppression des lignes aux valeurs nutritionnelles physiquement impossibles
     somme_nutriments = (
@@ -94,7 +107,8 @@ def preparation_donnee(source_parquet):
 def compute_scales(enregistrements):
     """Calcule l'écart-type de chaque nutriment imputé pour normaliser la distance euclidienne."""
     complets = [
-        p for p in enregistrements
+        p
+        for p in enregistrements
         if all(_est_valide(p.get(col)) for col in NUTRIENT_IMP_COLS)
     ]
     if not complets:
@@ -107,7 +121,9 @@ def compute_scales(enregistrements):
         moyenne = sum(valeurs) / n
         variance = sum((v - moyenne) ** 2 for v in valeurs) / n
         ecart_type = math.sqrt(variance)
-        scales[col] = ecart_type if ecart_type > 0 else 1.0  # Évite la division par zéro
+        scales[col] = (
+            ecart_type if ecart_type > 0 else 1.0
+        )  # Évite la division par zéro
 
     return scales
 
@@ -134,8 +150,7 @@ def filter_candidates(produit_scanne, enregistrements):
 def _calculer_distance(prod_a: dict, prod_b: dict, scales: dict) -> float:
     """Calcule la distance euclidienne normalisée sur les colonnes imputées."""
     somme_carres = sum(
-        ((prod_a[col] - prod_b[col]) / scales[col]) ** 2
-        for col in NUTRIENT_IMP_COLS
+        ((prod_a[col] - prod_b[col]) / scales[col]) ** 2 for col in NUTRIENT_IMP_COLS
     )
     return math.sqrt(somme_carres)
 
@@ -149,7 +164,9 @@ def rank_candidates(produit_scanne, candidats, scales, prefer_bio=False):
         c["distance"] = _calculer_distance(produit_scanne, c, scales)
 
     def cle_tri(cand):
-        critere_bio = 0 if (not (prefer_bio and ref_bio) or cand.get("bio", False)) else 1
+        critere_bio = (
+            0 if (not (prefer_bio and ref_bio) or cand.get("bio", False)) else 1
+        )
         grade = str(cand.get("nutriscore", "")).strip().upper()
         rang_nutri = mapping_nutri.get(grade, 99)
         return (critere_bio, rang_nutri, cand["distance"])
@@ -157,7 +174,9 @@ def rank_candidates(produit_scanne, candidats, scales, prefer_bio=False):
     return sorted(candidats, key=cle_tri)
 
 
-def filtrer_sucres(produit_scanne: dict, suggestions: list, tolerance: float = 0.0) -> list:
+def filtrer_sucres(
+    produit_scanne: dict, suggestions: list, tolerance: float = 0.0
+) -> list:
     """Écarte les alternatives plus sucrées que le produit d'origine (+ tolérance)."""
     sucres_origine = produit_scanne.get("sucres_imp")
     if not _est_valide(sucres_origine):
@@ -165,18 +184,19 @@ def filtrer_sucres(produit_scanne: dict, suggestions: list, tolerance: float = 0
 
     seuil_maximal = sucres_origine * (1.0 + tolerance)
     return [
-        s for s in suggestions
+        s
+        for s in suggestions
         if _est_valide(s.get("sucres_imp")) and s["sucres_imp"] <= seuil_maximal
     ]
 
 
 def suggest_substitutes(
-        code: str,
-        enregistrements: list[dict[str, Any]],
-        k: int = 3,
-        max_distance: float = MAX_DISTANCE,
-        scales: Any | None = None
-    ) -> list :
+    code: str,
+    enregistrements: list[dict[str, Any]],
+    k: int = 3,
+    max_distance: float = MAX_DISTANCE,
+    scales: Any | None = None,
+) -> list:
     """Retourne jusqu'à k alternatives plus saines, proches nutritionnellement et non plus sucrées."""
     produit_scanne = next((p for p in enregistrements if p.get("code") == code), None)
     if not produit_scanne:
@@ -199,11 +219,15 @@ def suggest_substitutes(
 
     # Garde uniquement les produits au Nutri-Score strictement meilleur et dans le rayon de distance
     suggestions_initiales = [
-        c for c in candidats_classes
-        if mapping_nutri.get(str(c.get("nutriscore", "")).strip().upper(), 99) < rang_reference
+        c
+        for c in candidats_classes
+        if mapping_nutri.get(str(c.get("nutriscore", "")).strip().upper(), 99)
+        < rang_reference
         and c.get("distance", 0.0) <= max_distance
     ]
 
-    suggestions_valides = filtrer_sucres(produit_scanne, suggestions_initiales, tolerance=0.0)
-    
+    suggestions_valides = filtrer_sucres(
+        produit_scanne, suggestions_initiales, tolerance=0.0
+    )
+
     return suggestions_valides[:k]

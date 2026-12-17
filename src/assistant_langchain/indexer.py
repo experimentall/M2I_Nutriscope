@@ -31,7 +31,11 @@ if PROVIDER == "openai":
         embed_batch_size=32,
     )
 else:
-    OLLAMA_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1").replace("/v1", "").rstrip("/")
+    OLLAMA_URL = (
+        os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")
+        .replace("/v1", "")
+        .rstrip("/")
+    )
     Settings.embed_model = OllamaEmbedding(
         model_name=MODELE_EMBED,
         base_url=OLLAMA_URL,
@@ -76,9 +80,13 @@ def preparer_noeuds() -> list:
             for info in infos
             if (chemin_txt := DOSSIER_FICHES / f"{info['code']}.txt").exists()
         ]
-        noeuds_fiches = SentenceSplitter(chunk_size=10_000, chunk_overlap=0).get_nodes_from_documents(fiches_docs)
+        noeuds_fiches = SentenceSplitter(
+            chunk_size=10_000, chunk_overlap=0
+        ).get_nodes_from_documents(fiches_docs)
         for n in noeuds_fiches:
-            n.id_ = n.ref_doc_id  # Conserve l'ID exact 'fiche_{code}' pour l'idempotence dans Chroma
+            n.id_ = (
+                n.ref_doc_id
+            )  # Conserve l'ID exact 'fiche_{code}' pour l'idempotence dans Chroma
         noeuds.extend(noeuds_fiches)
 
     # Documents officiels : découpés en morceaux avec chevauchement
@@ -157,7 +165,9 @@ def indexer(forcer_reconstruction: bool = True) -> VectorStoreIndex:
     if not noeuds:
         raise FileNotFoundError("Aucun document ou fiche trouvé dans data/corpus.")
 
-    print(f"Vectorisation et insertion de {len(noeuds)} nœuds dans ChromaDB avec {MODELE_EMBED}...")
+    print(
+        f"Vectorisation et insertion de {len(noeuds)} nœuds dans ChromaDB avec {MODELE_EMBED}..."
+    )
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
     index = VectorStoreIndex(
         nodes=noeuds,
@@ -165,7 +175,9 @@ def indexer(forcer_reconstruction: bool = True) -> VectorStoreIndex:
         show_progress=True,
     )
 
-    print(f"Indexation terminée : {collection.count()} nœuds disponibles dans {DOSSIER_CHROMA}.")
+    print(
+        f"Indexation terminée : {collection.count()} nœuds disponibles dans {DOSSIER_CHROMA}."
+    )
     return index
 
 

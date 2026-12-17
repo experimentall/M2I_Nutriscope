@@ -11,14 +11,22 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 FEATURES_NUMERIQUES = [
-    "nova_group", "additives_n",
-    "energy-kcal_100g", "fat_100g", "saturated-fat_100g", "carbohydrates_100g",
-    "sugars_100g", "proteins_100g", "salt_100g",
-    "fiber_100g", "fruits-vegetables-legumes_100g",
+    "nova_group",
+    "additives_n",
+    "energy-kcal_100g",
+    "fat_100g",
+    "saturated-fat_100g",
+    "carbohydrates_100g",
+    "sugars_100g",
+    "proteins_100g",
+    "salt_100g",
+    "fiber_100g",
+    "fruits-vegetables-legumes_100g",
 ]
 
 FEATURES_CATEGORIELLES = [
-    "pnns_groups_1", "pnns_groups_2",
+    "pnns_groups_1",
+    "pnns_groups_2",
 ]
 
 FEATURES_ATTENDUES = FEATURES_NUMERIQUES + FEATURES_CATEGORIELLES
@@ -34,7 +42,9 @@ def charger_modele(model_path: str | Path = DEFAULT_MODEL_PATH) -> Pipeline:
     if _MODELE_CACHE is None:
         chemin = Path(model_path)
         if not chemin.is_file():
-            raise FileNotFoundError(f"Modèle introuvable : {chemin}. Exécutez d'abord l'entraînement.")
+            raise FileNotFoundError(
+                f"Modèle introuvable : {chemin}. Exécutez d'abord l'entraînement."
+            )
         _MODELE_CACHE = joblib.load(chemin)
 
     return _MODELE_CACHE
@@ -53,13 +63,17 @@ def predire_nutriscore(
     for col in FEATURES_NUMERIQUES:
         if col not in df_entree.columns:
             df_entree[col] = np.nan
-        df_entree[col] = pd.to_numeric(df_entree[col], errors="coerce").astype("float64")
+        df_entree[col] = pd.to_numeric(df_entree[col], errors="coerce").astype(
+            "float64"
+        )
 
     for col in FEATURES_CATEGORIELLES:
         if col not in df_entree.columns:
             df_entree[col] = None
         # Force le type object (chaîne ou None) pour éviter le conflit float/str dans OneHotEncoder
-        df_entree[col] = df_entree[col].where(df_entree[col].notna(), None).astype("object")
+        df_entree[col] = (
+            df_entree[col].where(df_entree[col].notna(), None).astype("object")
+        )
 
     df_entree = df_entree[FEATURES_ATTENDUES]
 
@@ -70,11 +84,13 @@ def predire_nutriscore(
     resultats = []
     for pred, probas in zip(predictions, probabilites):
         probas_dict = {str(cls): round(float(p), 4) for cls, p in zip(classes, probas)}
-        resultats.append({
-            "nutriscore_predit": str(pred),
-            "confiance": round(float(max(probas)), 4),
-            "probabilites": probas_dict,
-        })
+        resultats.append(
+            {
+                "nutriscore_predit": str(pred),
+                "confiance": round(float(max(probas)), 4),
+                "probabilites": probas_dict,
+            }
+        )
 
     return resultats[0] if est_unitaire else resultats
 

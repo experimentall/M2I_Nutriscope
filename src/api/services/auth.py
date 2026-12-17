@@ -9,8 +9,10 @@ def authenticate_user(username: str, password: str) -> TokenResponse:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants invalides",
-            headers={"WWW-Authenticate": "Bearer"},  # norme HTTP/OAuth2 lors d'un échec de connexion 401
+            headers={
+                "WWW-Authenticate": "Bearer"
+            },  # norme HTTP/OAuth2 lors d'un échec de connexion 401
         )
-    
+
     token = create_access_token(subject=username.strip())
     return TokenResponse(access_token=token)

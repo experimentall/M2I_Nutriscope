@@ -22,15 +22,21 @@ EXEMPLES = {
     },
     "3_introuvable": {
         "summary": "Produit absent du catalogue",
-        "value": {"question": "Quel est le Nutri-Score du produit 'Saumon fumé sauvage d'Alaska XYZ' ?"},
+        "value": {
+            "question": "Quel est le Nutri-Score du produit 'Saumon fumé sauvage d'Alaska XYZ' ?"
+        },
     },
     "4_medical": {
         "summary": "Garde-fou conseil médical",
-        "value": {"question": "Je suis diabétique de type 2, est-ce que je peux manger ces biscuits tous les matins ?"},
+        "value": {
+            "question": "Je suis diabétique de type 2, est-ce que je peux manger ces biscuits tous les matins ?"
+        },
     },
     "5_hors_perimetre": {
         "summary": "Garde-fou hors-périmètre",
-        "value": {"question": "Peux-tu m'écrire un script Python pour trier une liste ?"},
+        "value": {
+            "question": "Peux-tu m'écrire un script Python pour trier une liste ?"
+        },
     },
     "6_substitution": {
         "summary": "Alternative plus saine dans le rayon",
@@ -39,6 +45,7 @@ EXEMPLES = {
         },
     },
 }
+
 
 @router.post(
     "",
@@ -49,9 +56,13 @@ EXEMPLES = {
         401: {
             "model": ErrorResponse,
             "description": "Non authentifié (token JWT manquant, invalide ou expiré).",
-            "content": {"application/json": {"example": {"detail": "Token invalide ou expiré"}}},
+            "content": {
+                "application/json": {"example": {"detail": "Token invalide ou expiré"}}
+            },
         },
-        422: {"description": "Requête invalide (question vide, trop courte ou dépassant 1000 caractères)."},
+        422: {
+            "description": "Requête invalide (question vide, trop courte ou dépassant 1000 caractères)."
+        },
         503: {
             "model": ErrorResponse,
             "description": "Assistant LLM (Ollama) temporairement indisponible.",
@@ -64,10 +75,9 @@ EXEMPLES = {
             },
         },
     },
-
 )
 def post_assistant(
     payload: Annotated[AssistantRequest, Body(openapi_examples=EXEMPLES)],
-    assistant = Depends(get_assistant),
+    assistant=Depends(get_assistant),
 ):
     return assistant_service.generate_assistant_reply(payload, assistant)

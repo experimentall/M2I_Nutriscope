@@ -70,11 +70,14 @@ def texte_html(octets: bytes) -> str:
     from bs4 import BeautifulSoup
 
     soupe = BeautifulSoup(octets, "html.parser")
-    for balise in soupe(["script", "style", "nav", "header", "footer", "aside", "form", "noscript"]):
+    for balise in soupe(
+        ["script", "style", "nav", "header", "footer", "aside", "form", "noscript"]
+    ):
         balise.decompose()
     zone = soupe.find("main") or soupe.find("article") or soupe.body or soupe
     lignes = (ligne.strip() for ligne in zone.get_text("\n").splitlines())
     return "\n".join(ligne for ligne in lignes if ligne) + "\n"
+
 
 def texte_pdf(octets: bytes) -> str:
     from pypdf import PdfReader
@@ -83,10 +86,12 @@ def texte_pdf(octets: bytes) -> str:
     pages = [(page.extract_text() or "").strip() for page in lecteur.pages]
     return "\n\n".join(p for p in pages if p) + "\n"
 
+
 def extraire_texte(octets: bytes, type_contenu: str) -> str:
     if "pdf" in type_contenu.lower() or octets[:5] == b"%PDF-":
         return texte_pdf(octets)
     return texte_html(octets)
+
 
 def telecharger(source: dict[str, Any], dossier: Path = DOSSIER) -> dict[str, Any]:
     import requests
@@ -108,17 +113,26 @@ def telecharger(source: dict[str, Any], dossier: Path = DOSSIER) -> dict[str, An
         texte = extraire_texte(octets, reponse.headers.get("Content-Type", ""))
 
     if len(texte.strip()) < 200:
-        raise ValueError(f"Contenu extrait trop court ({len(texte.strip())} car.) — probable blocage anti-bot.")
+        raise ValueError(
+            f"Contenu extrait trop court ({len(texte.strip())} car.) — probable blocage anti-bot."
+        )
 
-    entete = (f"Source : {source['titre']} — {source['editeur']}\nURL : {source['url']}\n"
-            f"Licence : {source['licence']}\nConsulté le : {dt.date.today().isoformat()}\n\n")
+    entete = (
+        f"Source : {source['titre']} — {source['editeur']}\nURL : {source['url']}\n"
+        f"Licence : {source['licence']}\nConsulté le : {dt.date.today().isoformat()}\n\n"
+    )
     dossier.mkdir(parents=True, exist_ok=True)
     (dossier / f"{source['id']}.txt").write_text(entete + texte, encoding="utf-8")
     return {
-        "id": source["id"], "url": source["url"], "licence": source["licence"],
-        "consulte_le": dt.date.today().isoformat(), "octets": len(octets),
-        "sha256": hashlib.sha256(octets).hexdigest(), "caracteres_texte": len(texte),
+        "id": source["id"],
+        "url": source["url"],
+        "licence": source["licence"],
+        "consulte_le": dt.date.today().isoformat(),
+        "octets": len(octets),
+        "sha256": hashlib.sha256(octets).hexdigest(),
+        "caracteres_texte": len(texte),
     }
+
 
 def a_recuperer(inclure_a_verifier: bool) -> list[dict[str, Any]]:
     statuts = {"autorise", "a_verifier"} if inclure_a_verifier else {"autorise"}
@@ -126,9 +140,14 @@ def a_recuperer(inclure_a_verifier: bool) -> list[dict[str, Any]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Récupère les documents du corpus et extrait leur texte.")
-    parser.add_argument("--inclure-a-verifier", action="store_true",
-                        help="inclure les sources dont l'équipe a lu et accepté les mentions légales")
+    parser = argparse.ArgumentParser(
+        description="Récupère les documents du corpus et extrait leur texte."
+    )
+    parser.add_argument(
+        "--inclure-a-verifier",
+        action="store_true",
+        help="inclure les sources dont l'équipe a lu et accepté les mentions légales",
+    )
     parser.add_argument("--sortie", default=str(DOSSIER))
     args = parser.parse_args()
     dossier = Path(args.sortie)
@@ -137,7 +156,9 @@ def main() -> None:
             try:
                 ligne = telecharger(source, dossier)
                 m.write(json.dumps(ligne, ensure_ascii=False) + "\n")
-                print(f"ok   {source['id']:<14} {ligne['caracteres_texte']:>7} caractères")
+                print(
+                    f"ok   {source['id']:<14} {ligne['caracteres_texte']:>7} caractères"
+                )
             except Exception as e:  # une source en panne ne bloque pas les autres
                 print(f"ÉCHEC {source['id']:<13} {type(e).__name__}: {e}")
     for source in SOURCES:

@@ -10,7 +10,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        extra="ignore"  # Ignore les autres variables du .env
+        extra="ignore",  # Ignore les autres variables du .env
     )
+
 
 settings = Settings()

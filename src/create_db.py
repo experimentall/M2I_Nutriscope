@@ -9,13 +9,16 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL_ADMIN")
 SQL_FILE_PATH = os.getenv("SQL_FILE_BDD_PIPELINE", "./src/database/schema_pipeline.sql")
 
+
 def execute() -> None:
     if not DATABASE_URL:
         print("La variable 'DATABASE_URL_ADMIN' est introuvable dans le fichier .env.")
         sys.exit(1)
 
     if not SQL_FILE_PATH:
-        print("La variable 'SQL_FILE_BDD_PIPELINE' est introuvable dans le fichier .env.")
+        print(
+            "La variable 'SQL_FILE_BDD_PIPELINE' est introuvable dans le fichier .env."
+        )
         sys.exit(1)
 
     if not os.path.exists(SQL_FILE_PATH):

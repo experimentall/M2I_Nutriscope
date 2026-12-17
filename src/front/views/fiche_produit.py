@@ -25,10 +25,12 @@ if submitted:
     else:
         with st.spinner("Recherche du produit..."):
             data, error = get_produit(code.strip())
-        
+
         if error:
             st.error(error)
         elif data:
             afficher_fiche_detaillee(data)
 else:
-    st.caption("Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche.")
+    st.caption(
+        "Saisissez un code-barres ci-dessus ou copiez un exemple depuis la page d'Accueil pour afficher la fiche."
+    )

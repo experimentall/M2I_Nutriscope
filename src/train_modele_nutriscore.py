@@ -29,7 +29,9 @@ BEST_PARAMS = {
 
 def get_data_path() -> str:
     """Résout dynamiquement le chemin vers le dernier export Parquet ou PARQUET_SOURCE."""
-    exports = sorted((PROJECT_ROOT / "data/exports").glob("features_nutriscore_*.parquet"))
+    exports = sorted(
+        (PROJECT_ROOT / "data/exports").glob("features_nutriscore_*.parquet")
+    )
     source = str(exports[-1]) if exports else os.getenv("PARQUET_SOURCE")
     if not source or not Path(source).is_file():
         raise FileNotFoundError(
@@ -42,21 +44,45 @@ def get_data_path() -> str:
 def build_pipeline(best_params: dict) -> Pipeline:
     """Construit le pipeline complet (prétraitement + LightGBM optimisé)."""
     features_num = [
-        "nova_group", "additives_n",
-        "energy-kcal_100g", "fat_100g", "saturated-fat_100g", "carbohydrates_100g",
-        "sugars_100g", "proteins_100g", "salt_100g",
+        "nova_group",
+        "additives_n",
+        "energy-kcal_100g",
+        "fat_100g",
+        "saturated-fat_100g",
+        "carbohydrates_100g",
+        "sugars_100g",
+        "proteins_100g",
+        "salt_100g",
     ]
     features_num_opt = ["fiber_100g", "fruits-vegetables-legumes_100g"]
     features_cat = ["pnns_groups_1", "pnns_groups_2"]
 
-    preprocessor = ColumnTransformer([
-        ("numeric", Pipeline([
-            ("feature_engineering", FunctionTransformer(derived_features, validate=False)),
-            ("imputer", SimpleImputer(strategy="median", add_indicator=True)),
-            ("scaler", StandardScaler()),
-        ]), features_num + features_num_opt),
-        ("categorial", OneHotEncoder(handle_unknown="ignore", min_frequency=0.01), features_cat),
-    ])
+    preprocessor = ColumnTransformer(
+        [
+            (
+                "numeric",
+                Pipeline(
+                    [
+                        (
+                            "feature_engineering",
+                            FunctionTransformer(derived_features, validate=False),
+                        ),
+                        (
+                            "imputer",
+                            SimpleImputer(strategy="median", add_indicator=True),
+                        ),
+                        ("scaler", StandardScaler()),
+                    ]
+                ),
+                features_num + features_num_opt,
+            ),
+            (
+                "categorial",
+                OneHotEncoder(handle_unknown="ignore", min_frequency=0.01),
+                features_cat,
+            ),
+        ]
+    )
 
     model = LGBMClassifier(
         random_state=42,
@@ -65,10 +91,12 @@ def build_pipeline(best_params: dict) -> Pipeline:
         **best_params,
     )
 
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("model", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("model", model),
+        ]
+    )
 
 
 def main() -> None:
@@ -78,16 +106,26 @@ def main() -> None:
     df["nutriscore_grade"] = df["nutriscore_grade"].str.upper()
 
     features = [
-        "nova_group", "additives_n",
-        "energy-kcal_100g", "fat_100g", "saturated-fat_100g", "carbohydrates_100g",
-        "sugars_100g", "proteins_100g", "salt_100g",
-        "fiber_100g", "fruits-vegetables-legumes_100g",
-        "pnns_groups_1", "pnns_groups_2",
+        "nova_group",
+        "additives_n",
+        "energy-kcal_100g",
+        "fat_100g",
+        "saturated-fat_100g",
+        "carbohydrates_100g",
+        "sugars_100g",
+        "proteins_100g",
+        "salt_100g",
+        "fiber_100g",
+        "fruits-vegetables-legumes_100g",
+        "pnns_groups_1",
+        "pnns_groups_2",
     ]
     target = "nutriscore_grade"
 
     # Garde-fou anti-fuite
-    assert "nutriscore_score" not in features, "FUITE DETECTEE : nutriscore_score interdit"
+    assert "nutriscore_score" not in features, (
+        "FUITE DETECTEE : nutriscore_score interdit"
+    )
 
     X_train = df[df["split"] == "train"][features]
     y_train = df[df["split"] == "train"][target]

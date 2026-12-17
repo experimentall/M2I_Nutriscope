@@ -38,18 +38,24 @@ REPONSES_COMMUNES = {
     401: {
         "model": ErrorResponse,
         "description": "Non authentifié (token JWT manquant, invalide ou expiré).",
-        "content": {"application/json": {"example": {"detail": "Token invalide ou expiré"}}},
+        "content": {
+            "application/json": {"example": {"detail": "Token invalide ou expiré"}}
+        },
     },
     404: {
         "model": ErrorResponse,
         "description": "Produit introuvable dans le catalogue.",
         "content": {
             "application/json": {
-                "example": {"detail": "Le produit avec le code '0000000000000' est introuvable."}
+                "example": {
+                    "detail": "Le produit avec le code '0000000000000' est introuvable."
+                }
             }
         },
     },
-    422: {"description": "Paramètre invalide (le code-barres doit contenir uniquement des chiffres)."},
+    422: {
+        "description": "Paramètre invalide (le code-barres doit contenir uniquement des chiffres)."
+    },
 }
 
 
@@ -82,7 +88,9 @@ def get_produit_score(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df))
     description="Propose jusqu'à 3 alternatives nutritionnellement plus saines dans le même rayon que le produit demandé.",
     responses=REPONSES_COMMUNES,
 )
-def get_produit_substituts(code: CodeProduitPath, outils: CatalogueOutils = Depends(get_outils)):
+def get_produit_substituts(
+    code: CodeProduitPath, outils: CatalogueOutils = Depends(get_outils)
+):
     return produit.get_substituts_by_code(code, outils)
 
 
@@ -96,11 +104,15 @@ def get_produit_substituts(code: CodeProduitPath, outils: CatalogueOutils = Depe
     ),
     responses={
         401: REPONSES_COMMUNES[401],
-        422: {"description": "Fichier invalide (format non image) ou étiquette illisible."},
+        422: {
+            "description": "Fichier invalide (format non image) ou étiquette illisible."
+        },
     },
 )
 async def post_produit_scanner(
-    file: UploadFile = File(..., description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"),
+    file: UploadFile = File(
+        ..., description="Photo de l'étiquette ou du code-barres (JPG, PNG, WEBP)"
+    ),
     df: pd.DataFrame = Depends(get_df),
 ):
     if not file.content_type or not file.content_type.startswith("image/"):

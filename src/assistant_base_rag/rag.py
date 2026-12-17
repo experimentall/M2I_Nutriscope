@@ -36,7 +36,11 @@ def formater_resultat_rag(doc_id: str, doc: str, meta: dict, score: float) -> di
     if type_doc == "fiche_produit":
         nom = meta.get("nom", "Produit inconnu")
         code = meta.get("code", "")
-        source_label = f"Open Food Facts — {nom} (code {code})" if code else f"Open Food Facts — {nom}"
+        source_label = (
+            f"Open Food Facts — {nom} (code {code})"
+            if code
+            else f"Open Food Facts — {nom}"
+        )
         licence_defaut = "ODbL"
     else:
         source_label = meta.get("source", "Document officiel")
@@ -79,9 +83,7 @@ def rechercher_sources(
     # Vectorisation de la question avec consigne Qwen3
     requete_formatee = f"Instruct: {CONSIGNE_EMBED}\nQuery: {question}"
     vecteur_q = (
-        _CLIENT_EMBED.embeddings.create(
-            model=MODELE_EMBED, input=[requete_formatee]
-        )
+        _CLIENT_EMBED.embeddings.create(model=MODELE_EMBED, input=[requete_formatee])
         .data[0]
         .embedding
     )

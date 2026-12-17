@@ -11,7 +11,7 @@ from src.assistant_base.outils import CatalogueOutils
 load_dotenv()
 
 TEMPERATURE = 0
-MAX_TOKENS = 1000 # environ 750 mots
+MAX_TOKENS = 1000  # environ 750 mots
 
 SCHEMA_OUTILS = [
     {
@@ -27,20 +27,20 @@ SCHEMA_OUTILS = [
                 "properties": {
                     "nom": {
                         "type": "string",
-                        "description": "Nom ou partie du nom du produit recherché (ex: 'biscuit', 'lait')."
+                        "description": "Nom ou partie du nom du produit recherché (ex: 'biscuit', 'lait').",
                     },
                     "code": {
                         "type": "string",
-                        "description": "Code-barres exact du produit. Prime sur 'nom' si les deux sont fournis."
+                        "description": "Code-barres exact du produit. Prime sur 'nom' si les deux sont fournis.",
                     },
                     "limite": {
                         "type": "integer",
-                        "description": "Nombre maximal de fiches à renvoyer (entier entre 1 et 5, défaut 3)."
-                    }
+                        "description": "Nombre maximal de fiches à renvoyer (entier entre 1 et 5, défaut 3).",
+                    },
                 },
-                "required": []
-            }
-        }
+                "required": [],
+            },
+        },
     },
     {
         "type": "function",
@@ -56,17 +56,17 @@ SCHEMA_OUTILS = [
                 "properties": {
                     "code": {
                         "type": "string",
-                        "description": "Code-barres exact du produit de référence."
+                        "description": "Code-barres exact du produit de référence.",
                     },
                     "k": {
                         "type": "integer",
-                        "description": "Nombre maximal d'alternatives à renvoyer (entier entre 1 et 5, défaut 3)."
-                    }
+                        "description": "Nombre maximal d'alternatives à renvoyer (entier entre 1 et 5, défaut 3).",
+                    },
                 },
-                "required": ["code"]
-            }
-        }
-    }
+                "required": ["code"],
+            },
+        },
+    },
 ]
 
 PROMPT_SYSTEME = """Tu es NutriScope, un assistant strictement limité au catalogue alimentaire Open Food Facts.
@@ -105,7 +105,7 @@ class AssistantNutriScope:
         self.effort = os.getenv("LLM_EFFORT", "none")
         self.client = OpenAI(base_url=self.base_url, api_key=self.api_key)
         self.historique = [{"role": "system", "content": PROMPT_SYSTEME}]
-    
+
     def reinitialiser(self):
         self.historique = [{"role": "system", "content": PROMPT_SYSTEME}]
 
@@ -131,7 +131,7 @@ class AssistantNutriScope:
                 "latence_s": round(time.perf_counter() - debut, 3),
                 "tokens_entree": 0,
                 "tokens_sortie": 0,
-                "garde_fou_declenche": True
+                "garde_fou_declenche": True,
             }
 
         self.historique.append({"role": "user", "content": question})
@@ -149,7 +149,7 @@ class AssistantNutriScope:
                 model=self.model,
                 messages=self.historique,
                 tools=SCHEMA_OUTILS,
-                **options
+                **options,
             )
 
             if rep.usage:
@@ -169,26 +169,29 @@ class AssistantNutriScope:
                     "latence_s": round(time.perf_counter() - debut, 3),
                     "tokens_entree": tokens_entree,
                     "tokens_sortie": tokens_sortie,
-                    "garde_fou_declenche": False
+                    "garde_fou_declenche": False,
                 }
 
             # Sinon, on ajoute la demande du modèle et on exécute chaque outil validé
             self.historique.append(message)
             for appel in message.tool_calls:
                 resultat = self.outils.executer_appel_brut(
-                    appel.function.name,
-                    appel.function.arguments
+                    appel.function.name, appel.function.arguments
                 )
-                trace_outils.append({
-                    "outil": appel.function.name,
-                    "arguments": appel.function.arguments,
-                    "resultat": resultat
-                })
-                self.historique.append({
-                    "role": "tool",
-                    "tool_call_id": appel.id,
-                    "content": json.dumps(resultat, ensure_ascii=False)
-                })
+                trace_outils.append(
+                    {
+                        "outil": appel.function.name,
+                        "arguments": appel.function.arguments,
+                        "resultat": resultat,
+                    }
+                )
+                self.historique.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": appel.id,
+                        "content": json.dumps(resultat, ensure_ascii=False),
+                    }
+                )
 
         # Sécurité si max_tours est atteint
         fallback = "Je n'ai pas pu finaliser la recherche dans le catalogue dans la limite d'étapes autorisée."
@@ -200,5 +203,5 @@ class AssistantNutriScope:
             "latence_s": round(time.perf_counter() - debut, 3),
             "tokens_entree": tokens_entree,
             "tokens_sortie": tokens_sortie,
-            "garde_fou_declenche": False
+            "garde_fou_declenche": False,
         }

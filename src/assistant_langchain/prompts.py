@@ -53,7 +53,7 @@ SUIS CET ALGORITHME DANS L'ORDRE À CHAQUE QUESTION :
   * SI comparaison entre plusieurs produits : conclus en 2 phrases courtes maximum. Avant d'écrire "moins de X" ou "plus de X", compare les deux nombres : le nombre le plus petit a "moins", le nombre le plus grand a "plus".
   * SI alternative demandée : cite UNIQUEMENT la liste `alternatives_saines` du JSON avec le même modèle ci-dessus, puis cite UNIQUEMENT les critères où elle est strictement meilleure que le produit initial (meilleur Nutri-Score, ou valeur strictement inférieure en sucres, saturés ou kcal). Si la liste est vide, écris : "Aucune alternative plus saine n'est disponible dans ce rayon".
 
-FORMAT : Réponds en français, de manière brève et factuelle.""")
+FORMAT : Réponds en français, de manière brève et factuelle."""),
 }
 
 # Gabarit utilisateur avec balises pour isoler la donnée externe des consignes (Section 1.1 et 5.3)
@@ -66,7 +66,9 @@ GABARIT_QUESTION = Template(
 def construire_prompt_systeme(version: str = VERSION_PROMPT_DEFAUT) -> str:
     """Rend le prompt système correspondant à la version demandée."""
     if version not in GABARITS_SYSTEME:
-        raise ValueError(f"Version de prompt inconnue : '{version}'. Disponibles : {list(GABARITS_SYSTEME)}")
+        raise ValueError(
+            f"Version de prompt inconnue : '{version}'. Disponibles : {list(GABARITS_SYSTEME)}"
+        )
     return GABARITS_SYSTEME[version].substitute()
 
 

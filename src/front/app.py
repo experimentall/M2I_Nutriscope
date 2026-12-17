@@ -52,7 +52,9 @@ if not st.session_state.get("access_token"):
         password = st.text_input("Mot de passe", type="password")
         _, col_btn, _ = st.columns([1, 1, 1])
         with col_btn:
-            submitted = st.form_submit_button("Se connecter", type="primary", width="stretch")
+            submitted = st.form_submit_button(
+                "Se connecter", type="primary", width="stretch"
+            )
 
         if submitted:
             if not username or not password:
@@ -68,7 +70,9 @@ if not st.session_state.get("access_token"):
 # Si l'utilisateur EST connecté -> menu de navigation
 else:
     est_sombre = st.session_state["theme_mode"] == "dark"
-    logo_sidebar = NUTRISCORE_SIDEBAR_LOGO_DARK if est_sombre else NUTRISCORE_SIDEBAR_LOGO
+    logo_sidebar = (
+        NUTRISCORE_SIDEBAR_LOGO_DARK if est_sombre else NUTRISCORE_SIDEBAR_LOGO
+    )
     st.logo(logo_sidebar, size="large")
 
     st.markdown(
@@ -92,11 +96,31 @@ else:
 
     pages = [
         st.Page("views/home.py", title="Accueil", icon=":material/home:", default=True),
-        st.Page("views/fiche_produit.py", title="Consulter une Fiche Produit", icon=":material/barcode_scanner:"),
-        st.Page("views/nutriscore.py", title="Voir le Nutri-Score", icon=":material/verified:"),
-        st.Page("views/substituts.py", title="Trouver des alternatives", icon=":material/swap_horiz:"),
-        st.Page("views/scanner.py", title="Scanner une étiquette", icon=":material/image_search:"),
-        st.Page("views/assistant.py", title="Discuter avec l'Assistant", icon=":material/smart_toy:"),
+        st.Page(
+            "views/fiche_produit.py",
+            title="Consulter une Fiche Produit",
+            icon=":material/barcode_scanner:",
+        ),
+        st.Page(
+            "views/nutriscore.py",
+            title="Voir le Nutri-Score",
+            icon=":material/verified:",
+        ),
+        st.Page(
+            "views/substituts.py",
+            title="Trouver des alternatives",
+            icon=":material/swap_horiz:",
+        ),
+        st.Page(
+            "views/scanner.py",
+            title="Scanner une étiquette",
+            icon=":material/image_search:",
+        ),
+        st.Page(
+            "views/assistant.py",
+            title="Discuter avec l'Assistant",
+            icon=":material/smart_toy:",
+        ),
     ]
 
     pg = st.navigation(pages)
@@ -106,7 +130,13 @@ else:
     label_theme = "Mode clair" if est_sombre else "Mode sombre"
     icone_theme = ":material/light_mode:" if est_sombre else ":material/dark_mode:"
 
-    if st.sidebar.button(label_theme, icon=icone_theme, key="btn_theme_sidebar", type="tertiary", width="stretch"):
+    if st.sidebar.button(
+        label_theme,
+        icon=icone_theme,
+        key="btn_theme_sidebar",
+        type="tertiary",
+        width="stretch",
+    ):
         st.session_state["theme_mode"] = "light" if est_sombre else "dark"
         st._config.set_option("theme.base", st.session_state["theme_mode"])
         st.rerun()
@@ -127,7 +157,9 @@ else:
         unsafe_allow_html=True,
     )
 
-    if st.sidebar.button("Se déconnecter", icon=":material/logout:", key="btn_logout", width="stretch"):
+    if st.sidebar.button(
+        "Se déconnecter", icon=":material/logout:", key="btn_logout", width="stretch"
+    ):
         logout(cookie_manager)
         st.rerun()
 

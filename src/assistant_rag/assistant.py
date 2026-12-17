@@ -58,7 +58,11 @@ def _formater_resultat(doc_id: str, doc: str, meta: dict, score: float) -> dict:
     if type_doc == "fiche_produit":
         nom = meta.get("nom", "Produit inconnu")
         code = meta.get("code", "")
-        source_label = f"Open Food Facts — {nom} (code {code})" if code else f"Open Food Facts — {nom}"
+        source_label = (
+            f"Open Food Facts — {nom} (code {code})"
+            if code
+            else f"Open Food Facts — {nom}"
+        )
     else:
         source_label = meta.get("source", "Document officiel")
 
@@ -67,7 +71,9 @@ def _formater_resultat(doc_id: str, doc: str, meta: dict, score: float) -> dict:
         "type": type_doc,
         "texte": doc,
         "source": source_label,
-        "licence": meta.get("licence", "ODbL" if type_doc == "fiche_produit" else "Non précisée"),
+        "licence": meta.get(
+            "licence", "ODbL" if type_doc == "fiche_produit" else "Non précisée"
+        ),
         "url": meta.get("url", ""),
         "score": score,
     }
@@ -86,12 +92,18 @@ def rechercher(question: str, k_fiches: int = 4, k_docs: int = K_DOCS) -> list[d
     if codes_detectes:
         ids_cibles = [f"fiche_{c}" for c in codes_detectes]
         res_exact = collection.get(ids=ids_cibles, include=["documents", "metadatas"])
-        for doc_id, doc, meta in zip(res_exact["ids"], res_exact["documents"], res_exact["metadatas"]):
+        for doc_id, doc, meta in zip(
+            res_exact["ids"], res_exact["documents"], res_exact["metadatas"]
+        ):
             passages_dict[doc_id] = _formater_resultat(doc_id, doc, meta, score=1.0)
 
     # Vectorisation de la question avec consigne Qwen3
     requete_formatee = f"Instruct: {CONSIGNE_EMBED}\nQuery: {question}"
-    vecteur_q = client_embed.embeddings.create(model=MODELE_EMBED, input=[requete_formatee]).data[0].embedding
+    vecteur_q = (
+        client_embed.embeddings.create(model=MODELE_EMBED, input=[requete_formatee])
+        .data[0]
+        .embedding
+    )
 
     # Recherche sémantique sur les fiches produits
     if k_fiches > 0:
@@ -107,7 +119,9 @@ def rechercher(question: str, k_fiches: int = 4, k_docs: int = K_DOCS) -> list[d
             res_fiches["distances"][0],
         ):
             if doc_id not in passages_dict:
-                passages_dict[doc_id] = _formater_resultat(doc_id, doc, meta, score=round(1 - dist, 3))
+                passages_dict[doc_id] = _formater_resultat(
+                    doc_id, doc, meta, score=round(1 - dist, 3)
+                )
 
     # Recherche sémantique sur les documents officiels
     if k_docs > 0:
@@ -123,7 +137,9 @@ def rechercher(question: str, k_fiches: int = 4, k_docs: int = K_DOCS) -> list[d
             res_docs["distances"][0],
         ):
             if doc_id not in passages_dict:
-                passages_dict[doc_id] = _formater_resultat(doc_id, doc, meta, score=round(1 - dist, 3))
+                passages_dict[doc_id] = _formater_resultat(
+                    doc_id, doc, meta, score=round(1 - dist, 3)
+                )
 
     return list(passages_dict.values())
 
@@ -139,7 +155,11 @@ def repondre(question: str, k_fiches: int = 4, k_docs: int = K_DOCS) -> dict:
             ref += f" — URL : {p['url']}"
         blocs_contexte.append(f"{ref}\nContenu :\n{p['texte']}")
 
-    contexte_str = "\n\n---\n\n".join(blocs_contexte) if blocs_contexte else "Aucune source pertinente trouvée."
+    contexte_str = (
+        "\n\n---\n\n".join(blocs_contexte)
+        if blocs_contexte
+        else "Aucune source pertinente trouvée."
+    )
     prompt_utilisateur = f"Sources disponibles :\n\n{contexte_str}\n\nQuestion de l'utilisateur : {question}"
 
     completion = client_llm.chat.completions.create(

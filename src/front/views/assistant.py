@@ -8,7 +8,9 @@ from ui_components import afficher_fiche_detaillee, afficher_titre_assistant
 check_auth()
 
 afficher_titre_assistant(variante="robot_nutri")
-st.caption("Posez une question sur un produit, comparez deux articles ou demandez des conseils nutritionnels.")
+st.caption(
+    "Posez une question sur un produit, comparez deux articles ou demandez des conseils nutritionnels."
+)
 st.caption(
     ":material/smart_toy: **Assistant IA** — Répond uniquement à partir du catalogue Open Food Facts et des guides officiels (PNNS). "
     "L'IA peut commettre des erreurs : vérifiez toujours l'étiquette physique du produit."
@@ -28,9 +30,16 @@ NUTRIMENTS_MAP = {
     "proteines": "proteines",
 }
 _NOMS_NUTRIMENTS_REGEX = "|".join(re.escape(k) for k in NUTRIMENTS_MAP)
-MOTIF_NUTRIMENT = re.compile(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:", re.IGNORECASE)
-MOTIF_ENTETE_PRODUIT = re.compile(r"^(?:\d+\.\s*)?\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)(.*)$", re.IGNORECASE)
-MOTIF_ALTERNATIVE = re.compile(r"^(\d+\.)\s*\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)", re.IGNORECASE)
+MOTIF_NUTRIMENT = re.compile(
+    rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:", re.IGNORECASE
+)
+MOTIF_ENTETE_PRODUIT = re.compile(
+    r"^(?:\d+\.\s*)?\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)(.*)$",
+    re.IGNORECASE,
+)
+MOTIF_ALTERNATIVE = re.compile(
+    r"^(\d+\.)\s*\*{0,2}(.+?)\*{0,2}\s*\(code-barres\s*:\s*(\d+)\)", re.IGNORECASE
+)
 
 
 # Extraction dédiée aux retours structurés des outils LangChain
@@ -75,7 +84,13 @@ def _extraire_depuis_texte(texte: str) -> list[dict]:
             }
             if re.search(r"—\s*Bio\b", reste, re.IGNORECASE):
                 courant["bio"] = True
-        elif courant and (match_n := re.match(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)", ligne, re.IGNORECASE)):
+        elif courant and (
+            match_n := re.match(
+                rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)",
+                ligne,
+                re.IGNORECASE,
+            )
+        ):
             cle = NUTRIMENTS_MAP[match_n.group(2).lower()]
             courant["valeurs_100g"][cle] = float(match_n.group(3).replace(",", "."))
     if courant:
@@ -107,7 +122,9 @@ def nettoyer_texte_reponse(texte: str, a_des_fiches: bool) -> str:
         elif match_alt := MOTIF_ALTERNATIVE.match(s):
             num, nom, code = match_alt.groups()
             lignes.append(f"**{num} {nom.strip()}** (code-barres : `{code}`)")
-        elif not ("code-barres" in s.lower() and "nutri-score" in s.lower()) and not MOTIF_NUTRIMENT.match(s):
+        elif not (
+            "code-barres" in s.lower() and "nutri-score" in s.lower()
+        ) and not MOTIF_NUTRIMENT.match(s):
             lignes.append(ligne)
 
     return "\n".join(lignes).strip()
@@ -123,13 +140,17 @@ with st.form("form_assistant"):
     )
     _, col_btn = st.columns([3, 1])
     with col_btn:
-        submitted = st.form_submit_button("Envoyer à l'assistant", type="primary", width="stretch")
+        submitted = st.form_submit_button(
+            "Envoyer à l'assistant", type="primary", width="stretch"
+        )
 
 if submitted:
     if len(question.strip()) < 2:
         st.warning("Votre question doit contenir au moins 2 caractères.")
     else:
-        with st.spinner("L'assistant analyse votre demande (cela peut prendre quelques secondes)..."):
+        with st.spinner(
+            "L'assistant analyse votre demande (cela peut prendre quelques secondes)..."
+        ):
             data, error = ask_assistant(question.strip())
 
         if error:
@@ -137,7 +158,9 @@ if submitted:
         elif data and "reponse" in data:
             bloc = data["reponse"]
             produits = extraire_produits(bloc)
-            texte_propre = nettoyer_texte_reponse(bloc.get("reponse", ""), bool(produits))
+            texte_propre = nettoyer_texte_reponse(
+                bloc.get("reponse", ""), bool(produits)
+            )
 
             if texte_propre:
                 st.markdown("### Réponse de l'assistant")
@@ -152,7 +175,10 @@ if submitted:
                 col1, col2, col3 = st.columns(3)
                 col1.metric("Modèle", bloc.get("modele", "N/A"))
                 col2.metric("Latence", f"{bloc.get('latence_s', 0):.2f} s")
-                col3.metric("Tokens (In/Out)", f"{bloc.get('tokens_entree', 0)} / {bloc.get('tokens_sortie', 0)}")
+                col3.metric(
+                    "Tokens (In/Out)",
+                    f"{bloc.get('tokens_entree', 0)} / {bloc.get('tokens_sortie', 0)}",
+                )
 
                 # st.divider()
                 # st.markdown("**Réponse brute de l'assistant :**")

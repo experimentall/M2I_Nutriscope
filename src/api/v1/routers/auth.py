@@ -20,13 +20,14 @@ router = APIRouter()
         401: {
             "model": ErrorResponse,
             "description": "Identifiants invalides (nom d'utilisateur ou mot de passe incorrect).",
-            "content": {"application/json": {"example": {"detail": "Identifiants invalides"}}},
+            "content": {
+                "application/json": {"example": {"detail": "Identifiants invalides"}}
+            },
         },
         422: {
             "description": "Données de formulaire manquantes ou mal formées (`username` et `password` requis).",
         },
     },
-
 )
 def login(form_data: OAuth2PasswordRequestForm = Depends()):
     return auth.authenticate_user(form_data.username, form_data.password)
