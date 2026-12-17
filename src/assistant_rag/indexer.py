@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+
 import chromadb
 from dotenv import load_dotenv
 from openai import OpenAI

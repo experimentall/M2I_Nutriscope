@@ -3,10 +3,10 @@ from api_client import ask_assistant, check_auth, scan_etiquette
 from ui_components import (
     afficher_badge_nutriscore,
     afficher_fiche_detaillee,
+    afficher_prediction_nutriscore,
     afficher_titre_scanner,
     extraire_produits,
     nettoyer_texte_reponse,
-    afficher_prediction_nutriscore,
 )
 
 check_auth()

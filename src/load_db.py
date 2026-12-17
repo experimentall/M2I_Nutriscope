@@ -1,10 +1,16 @@
 import os
-import pandas as pd
-import numpy as np
-from sqlalchemy import create_engine
-from dotenv import load_dotenv
 import time
-from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, FLAG_COLUMNS, FINAL_SELECTED_COLUMNS
+
+import numpy as np
+import pandas as pd
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+
+from src.constant import (
+    CSV_SELECTED_NUTRIMENT_COLUMNS,
+    FINAL_SELECTED_COLUMNS,
+    FLAG_COLUMNS,
+)
 
 load_dotenv()
 

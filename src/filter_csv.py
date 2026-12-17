@@ -1,9 +1,14 @@
 import os
-import pandas as pd
-import numpy as np
-from dotenv import load_dotenv
 import time
-from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, CSV_SELECTED_COLUMNS, CSV_SELECTED_CATEGORIES
+
+import pandas as pd
+from dotenv import load_dotenv
+
+from src.constant import (
+    CSV_SELECTED_CATEGORIES,
+    CSV_SELECTED_COLUMNS,
+    CSV_SELECTED_NUTRIMENT_COLUMNS,
+)
 
 load_dotenv()
 

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
+
 from src.api.core.security import get_current_user
-from src.api.v1.routers import health, auth, produit, assistant
+from src.api.v1.routers import assistant, auth, health, produit
 
 router = APIRouter()
 

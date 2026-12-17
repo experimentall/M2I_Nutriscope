@@ -1,18 +1,22 @@
 import os
 import re
 from pathlib import Path
+
 import pandas as pd
-from langchain_core.tools import tool
 from dotenv import load_dotenv
+from langchain_core.tools import tool
+from llama_index.core.vector_stores import MetadataFilter, MetadataFilters
+
 from src.assistant_langchain.garde_fous import normaliser_texte
+from src.assistant_langchain.indexer import indexer
 from src.assistant_langchain.substitution import (
     NUTRIENT_COLS,
-    preparation_donnee,
     compute_scales,
-    suggest_substitutes as substitution_suggest_substitutes
+    preparation_donnee,
 )
-from llama_index.core.vector_stores import MetadataFilter, MetadataFilters
-from src.assistant_langchain.indexer import indexer
+from src.assistant_langchain.substitution import (
+    suggest_substitutes as substitution_suggest_substitutes,
+)
 
 load_dotenv()
 

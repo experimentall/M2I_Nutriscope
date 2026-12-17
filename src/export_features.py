@@ -5,9 +5,11 @@ import datetime
 import hashlib
 import json
 import os
-import sys
 import subprocess
+import sys
+
 import duckdb
+
 from src.constant import STRATEGIE_PAR_DEFAUT
 
 SEED = 42

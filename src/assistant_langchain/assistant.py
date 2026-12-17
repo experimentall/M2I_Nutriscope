@@ -1,15 +1,17 @@
-from contextlib import nullcontext
-import mlflow
 import json
 import os
 import time
+from contextlib import nullcontext
+
+import mlflow
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_ollama import ChatOllama
+from langgraph.errors import GraphRecursionError
+
 from src.assistant_langchain.garde_fous import verifier_requete_medicale
 from src.assistant_langchain.outils import CatalogueOutils
-from langgraph.errors import GraphRecursionError
 from src.assistant_langchain.prompts import (
     VERSION_PROMPT_DEFAUT,
     construire_prompt_systeme,

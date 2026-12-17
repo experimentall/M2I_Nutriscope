@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends
 from fastapi.security import OAuth2PasswordRequestForm
-from src.api.schemas.auth import TokenResponse
+
 from src.api.core.errors import ErrorResponse
+from src.api.schemas.auth import TokenResponse
 from src.api.services import auth
 
 router = APIRouter()

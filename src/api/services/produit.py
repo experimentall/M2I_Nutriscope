@@ -1,12 +1,19 @@
 from io import BytesIO
+
 import pandas as pd
-from typing import List
 from fastapi import HTTPException
+
 from src.api.core.errors import ProduitNotFoundError
-from src.api.schemas.produit import ProduitResponse, ScanResponse, ScoreResponse, SubstitutResponse
+from src.api.schemas.produit import (
+    ProduitResponse,
+    ScanResponse,
+    ScoreResponse,
+    SubstitutResponse,
+)
 from src.assistant_langchain.outils import CatalogueOutils, formater_fiche
-from src.scanner import scanner_etiquette
 from src.predire import predire_depuis_scan
+from src.scanner import scanner_etiquette
+
 
 def _fetch_produit(code: str, df: pd.DataFrame) -> dict:
     produit = df.loc[df["code"].astype(str) == str(code)]
@@ -47,7 +54,7 @@ def get_score_by_code(code: str, df: pd.DataFrame) -> ScoreResponse:
     )
 
 
-def get_substituts_by_code(code: str, outils: CatalogueOutils) -> List[SubstitutResponse]:
+def get_substituts_by_code(code: str, outils: CatalogueOutils) -> list[SubstitutResponse]:
     data = _fetch_substitute(code, outils)
 
     if data.get("statut") == "introuvable":

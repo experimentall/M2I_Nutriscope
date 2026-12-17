@@ -1,6 +1,9 @@
 import streamlit as st
 from api_client import check_auth, get_produit
-from ui_components import afficher_fiche_detaillee, afficher_titre_fiche_produit, badge_score_html
+from ui_components import (
+    afficher_fiche_detaillee,
+    afficher_titre_fiche_produit,
+)
 
 check_auth()
 

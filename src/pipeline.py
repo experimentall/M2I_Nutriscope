@@ -1,11 +1,17 @@
 import argparse
 import os
 import time
+
 import pandas as pd
 from dotenv import load_dotenv
 
 from src.cleaning import creation_csv_clean, generer_rapport, nettoyer
-from src.constant import CSV_SELECTED_NUTRIMENT_COLUMNS, NUMERIC_TYPE, TEXT_TYPE, DATETIME_TYPE
+from src.constant import (
+    CSV_SELECTED_NUTRIMENT_COLUMNS,
+    DATETIME_TYPE,
+    NUMERIC_TYPE,
+    TEXT_TYPE,
+)
 from src.convert_parquet import execute as execute_parquet
 from src.create_db import execute as execute_create
 from src.export_features import execute as execute_export

@@ -1,10 +1,13 @@
 import json
 import os
 import time
+
+from dotenv import load_dotenv
 from openai import OpenAI
+
 from src.assistant_base.garde_fous import verifier_requete_medicale
 from src.assistant_base.outils import CatalogueOutils
-from dotenv import load_dotenv
+
 load_dotenv()
 
 TEMPERATURE = 0

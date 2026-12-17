@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 # Les imports du projet viennent après sys.path.insert : Python doit d'abord connaître le dossier src/.
 # « noqa: E402 » demande à l'outil de style (ruff) d'accepter ces imports placés après du code.
-from src.api.main import create_app  # noqa: E402
+from src.api.main import create_app
 
 
 def main() -> None:

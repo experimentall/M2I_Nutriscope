@@ -1,6 +1,8 @@
 from fastapi import HTTPException, status
+
 from src.api.core.security import create_access_token
 from src.api.schemas.auth import TokenResponse
+
 
 def authenticate_user(username: str, password: str) -> TokenResponse:
     if username.strip() != "admin" or password != "secret":

@@ -1,6 +1,7 @@
 import argparse
 import os
 import re
+
 import duckdb
 import pandas as pd
 from dotenv import load_dotenv
@@ -79,7 +80,7 @@ def execute_queries(con_type: str = TYPE_PGSQL) -> None:
 
                     md.write(to_markdown_table(df))
                 except Exception as e:
-                    md.write(f'*Erreur lors de l\'exécution du contrôle {name} : {str(e)}*')
+                    md.write(f'*Erreur lors de l\'exécution du contrôle {name} : {e!s}*')
                 md.write('\n\n')
                 
         print(f"Fichier généré : {output_markdown}")

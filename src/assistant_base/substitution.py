@@ -1,7 +1,8 @@
 import math
 from pathlib import Path
-import pandas as pd
+
 import numpy as np
+import pandas as pd
 
 NUTRIENT_COLS = ["kcal", "lipides", "satures", "sucres", "sel", "fibres", "proteines"]
 RENOMMAGE = {

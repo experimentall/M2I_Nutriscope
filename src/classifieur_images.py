@@ -1,7 +1,8 @@
 import os
+from pathlib import Path
+
 import numpy as np
 import tensorflow as tf
-from pathlib import Path
 
 # Configuration des constantes (doivent matcher l'entraînement)
 IMG_HEIGHT, IMG_WIDTH = 180, 180
@@ -66,4 +67,4 @@ def predire_rayon_produit(image_path: str):
     except tf.errors.NotFoundError:
         return {"rayon": "Erreur", "confiance": 0.0, "statut": f"Fichier introuvable : {image_path}"}
     except Exception as e:
-        return {"rayon": "Erreur", "confiance": 0.0, "statut": f"Erreur technique : {str(e)}"}
+        return {"rayon": "Erreur", "confiance": 0.0, "statut": f"Erreur technique : {e!s}"}

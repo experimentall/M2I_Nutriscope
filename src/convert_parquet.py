@@ -1,10 +1,10 @@
-import os
-from dotenv import load_dotenv
-import pandas as pd
-from pathlib import Path
-import duckdb
-import shutil
 import json
+import os
+import shutil
+from pathlib import Path
+
+import duckdb
+from dotenv import load_dotenv
 
 load_dotenv()
 

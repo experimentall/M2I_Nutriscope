@@ -1,9 +1,11 @@
+import argparse
 import json
 import math
 import os
 from pathlib import Path
-import argparse
+
 from dotenv import load_dotenv
+
 from src.assistant_base.substitution import NUTRIENT_COLS, preparation_donnee
 
 load_dotenv()

@@ -1,6 +1,7 @@
 import os
 import time
 import tracemalloc
+
 import duckdb
 import pandas as pd
 from dotenv import load_dotenv

@@ -1,5 +1,5 @@
-import streamlit as st
 import extra_streamlit_components as stx
+import streamlit as st
 from api_client import login, logout, sync_session_from_cookies
 from ui_components import (
     NUTRISCORE_FAVICON,

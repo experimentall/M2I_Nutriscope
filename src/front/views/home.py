@@ -93,7 +93,6 @@ exemples = [
 
 cols_ex = st.columns(len(exemples))
 for col, ex in zip(cols_ex, exemples):
-    with col:
-        with st.container(border=True):
-            st.markdown(f"**{ex['produit']}**")
-            st.code(ex["code"], language=None)
+    with col, st.container(border=True):
+        st.markdown(f"**{ex['produit']}**")
+        st.code(ex["code"], language=None)

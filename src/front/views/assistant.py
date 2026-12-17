@@ -1,7 +1,8 @@
 import json
 import re
+
 import streamlit as st
-from api_client import check_auth, ask_assistant
+from api_client import ask_assistant, check_auth
 from ui_components import afficher_fiche_detaillee, afficher_titre_assistant
 
 check_auth()
@@ -60,9 +61,9 @@ def _extraire_depuis_texte(texte: str) -> list[dict]:
             if courant:
                 produits.append(courant)
             nom, code, reste = match_h.groups()
-            rayon = re.search(r"Rayon\s*:\s*([^—\n]+)", reste, re.I)
-            marque = re.search(r"Marque\s*:\s*([^—\n]+)", reste, re.I)
-            score = re.search(r"Nutri-Score\s*:\s*([A-E])", reste, re.I)
+            rayon = re.search(r"Rayon\s*:\s*([^—\n]+)", reste, re.IGNORECASE)
+            marque = re.search(r"Marque\s*:\s*([^—\n]+)", reste, re.IGNORECASE)
+            score = re.search(r"Nutri-Score\s*:\s*([A-E])", reste, re.IGNORECASE)
             courant = {
                 "code": code.strip(),
                 "nom": nom.strip(),
@@ -72,9 +73,9 @@ def _extraire_depuis_texte(texte: str) -> list[dict]:
                 "incomplet": False,
                 "valeurs_100g": {},
             }
-            if re.search(r"—\s*Bio\b", reste, re.I):
+            if re.search(r"—\s*Bio\b", reste, re.IGNORECASE):
                 courant["bio"] = True
-        elif courant and (match_n := re.match(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)", ligne, re.I)):
+        elif courant and (match_n := re.match(rf"^([-•*]\s*)?\*{{0,2}}({_NOMS_NUTRIMENTS_REGEX})\*{{0,2}}\s*:\s*([0-9]+[.,]?[0-9]*)", ligne, re.IGNORECASE)):
             cle = NUTRIMENTS_MAP[match_n.group(2).lower()]
             courant["valeurs_100g"][cle] = float(match_n.group(3).replace(",", "."))
     if courant:

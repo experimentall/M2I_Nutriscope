@@ -7,13 +7,13 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from src.assistant_base.garde_fous import normaliser_texte
-from src.assistant_base_rag.rag import K_DOCS, rechercher_sources
 from src.assistant_base.substitution import (
     NUTRIENT_COLS,
     compute_scales,
     preparation_donnee,
     suggest_substitutes,
 )
+from src.assistant_base_rag.rag import K_DOCS, rechercher_sources
 
 load_dotenv()
 

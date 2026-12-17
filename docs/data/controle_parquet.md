@@ -5,9 +5,9 @@
 | rayon | nb_produits | part_pourcentage |
 | --- | --- | --- |
 | milk-and-dairy-products | 56237 | 16.82 |
+| fish-meat-eggs | 82171 | 24.58 |
 | sugary-snacks | 101934 | 30.49 |
 | cereals-and-potatoes | 51303 | 15.35 |
-| fish-meat-eggs | 82171 | 24.58 |
 | beverages | 42678 | 12.77 |
 
 ## completude

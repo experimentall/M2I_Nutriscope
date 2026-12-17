@@ -1,13 +1,14 @@
-import re
 import base64
-import time
 import json
 import os
-from pathlib import Path
+import re
+import time
 from io import BytesIO
-from PIL import Image
-from openai import OpenAI
+from pathlib import Path
+
 from dotenv import load_dotenv
+from openai import OpenAI
+from PIL import Image
 
 load_dotenv()
 

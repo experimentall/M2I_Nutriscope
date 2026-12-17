@@ -1,7 +1,9 @@
-from fastapi import Depends, Request
 import pandas as pd
-from src.assistant_langchain.outils import CatalogueOutils
+from fastapi import Depends, Request
+
 from src.assistant_langchain.assistant import Assistant
+from src.assistant_langchain.outils import CatalogueOutils
+
 
 def get_outils(request: Request) -> CatalogueOutils:
     return request.app.state.outils

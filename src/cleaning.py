@@ -1,12 +1,20 @@
 import os
 from dataclasses import dataclass, field
-import numpy as np
-import pandas as pd
 from datetime import datetime
 from pathlib import Path
-import warnings
-from src.constant import TEXT_TYPE, NUMERIC_TYPE, CSV_SELECTED_NUTRIMENT_COLUMNS, STRATEGIE_PAR_DEFAUT, FLAG_COLUMNS, DATETIME_TYPE
+
+import numpy as np
+import pandas as pd
 from dotenv import load_dotenv
+
+from src.constant import (
+    CSV_SELECTED_NUTRIMENT_COLUMNS,
+    DATETIME_TYPE,
+    FLAG_COLUMNS,
+    NUMERIC_TYPE,
+    STRATEGIE_PAR_DEFAUT,
+    TEXT_TYPE,
+)
 
 load_dotenv()
 
@@ -434,18 +442,7 @@ def strategie_manquants(df: pd.DataFrame, strategie: dict[str, str]) -> tuple[pd
         elif decision in {"mediane_rayon", "mode"}:
             raise ValueError(f"Imputation statistique '{decision}' interdite avant le split train/test.")
     
-        elif decision == 'mediane_rayon':
-            ...
-            # # Calcul de la médiane par sous-catégorie et alignement sur la structure du catalogue
-            # mediane = resultat.groupby("pnns_groups_1")[col].transform("median")
-            # # Remplacement des manquants par la médiane de la sous-catégorie
-            # resultat[col] = resultat[col].fillna(mediane)
-            
-            # # En dernier recours, imputation des rayons vides par la médiane globale de la colonne
-            # mediane_globale = resultat[col].median()
-            # resultat[col] = resultat[col].fillna(mediane_globale)
-            # colonnes_traitees += 1
-        elif decision == 'mode':
+        elif decision == 'mediane_rayon' or decision == 'mode':
             ...
             # mode = resultat.groupby("pnns_groups_1")[col].transform(
             #     lambda x: x.mode().iloc[0] if not x.mode().empty else pd.NA

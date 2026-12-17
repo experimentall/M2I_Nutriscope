@@ -1,12 +1,20 @@
+from typing import Annotated
+
 import pandas as pd
-from typing import Annotated, List
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
+from pydantic import AfterValidator
+
 from src.api.core.dependencies import get_df, get_outils
-from src.api.schemas.produit import ProduitResponse, ScanResponse, ScoreResponse, SubstitutResponse, valider_code_barres
+from src.api.core.errors import ErrorResponse
+from src.api.schemas.produit import (
+    ProduitResponse,
+    ScanResponse,
+    ScoreResponse,
+    SubstitutResponse,
+    valider_code_barres,
+)
 from src.api.services import produit
 from src.assistant_langchain.outils import CatalogueOutils
-from pydantic import AfterValidator
-from src.api.core.errors import ErrorResponse
 
 router = APIRouter()
 
@@ -69,7 +77,7 @@ def get_produit_score(code: CodeProduitPath, df: pd.DataFrame = Depends(get_df))
 
 @router.get(
     "/{code}/substituts",
-    response_model=List[SubstitutResponse],
+    response_model=list[SubstitutResponse],
     summary="Suggérer des alternatives plus saines",
     description="Propose jusqu'à 3 alternatives nutritionnellement plus saines dans le même rayon que le produit demandé.",
     responses=REPONSES_COMMUNES,

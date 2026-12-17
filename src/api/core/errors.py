@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+
 class ProduitNotFoundError(Exception):
     def __init__(self, code: str):
         self.code = code
@@ -15,6 +16,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
 
 from pydantic import BaseModel, Field
+
 
 class ErrorResponse(BaseModel):
     detail: str = Field(

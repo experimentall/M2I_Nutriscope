@@ -1,12 +1,14 @@
+import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
+
 from src.api.core.config import settings
 from src.api.core.errors import register_exception_handlers
 from src.api.v1.router import router
 from src.assistant_langchain.outils import CatalogueOutils
-import time
-from fastapi import Request
+
 
 def create_app() -> FastAPI:
     @asynccontextmanager

@@ -1,11 +1,19 @@
 import json
 import math
 import os
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 from dotenv import load_dotenv
+
 from src.assistant_base.garde_fous import normaliser_texte
-from src.assistant_base.substitution import NUTRIENT_COLS, preparation_donnee, suggest_substitutes, compute_scales
+from src.assistant_base.substitution import (
+    NUTRIENT_COLS,
+    compute_scales,
+    preparation_donnee,
+    suggest_substitutes,
+)
+
 load_dotenv()
 
 CURRENT_PATH = Path(__file__).resolve().parent.parent
